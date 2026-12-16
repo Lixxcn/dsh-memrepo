@@ -1,0 +1,30 @@
+# Bundle patch for dsh-shared-memory-sync.
+#
+# Inserts one host row (and its browser half, picked up from `dsh.client` in
+# package.json). A profile patch that overrides `id: shared-memory` REPLACES
+# this whole `config` object, so restate every key you want to keep — defaults
+# live in the exported Config schema as well.
+#
+# Minimal override in ~/.dsh/profiles/<profile>/cordis.patch.yml:
+#
+#   - id: shared-memory
+#     config:
+#       repository: Lixxcn/shared-memory   # owner/repo 或完整 URL
+#       branch: main
+#
+# The memory repository is private; configure git credentials on every device
+# (ssh key / gh auth / credential helper / DSH credentialRef).
+- insert:
+    - id: shared-memory
+      name: dsh-shared-memory-sync
+      config:
+        repository: ''
+        branch: main
+        memoryDir: ~/shared-memory
+        syncIntervalMs: 300000
+        syncAfterWriteDelayMs: 15000
+        autoCommit: true
+        credentialRef: ''
+        remote: origin
+        stateDir: ~/.dsh/shared-memory-sync
+        gitTimeoutMs: 60000

@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 — 2026-12-16
+
+首个版本，按《DSH 共享记忆方案》v0.5 设计实现：
+
+- DSH Host 插件 `shared-memory-sync`
+  - `repository` / `branch` / `memoryDir` / `syncIntervalMs` / `syncAfterWriteDelayMs` / `autoCommit` / `credentialRef` 等配置
+  - 首次 clone / 初始化 / 补骨架；非空非 Git 目录与 remote 不一致时报错且不覆盖
+  - 定时同步 + 写入后延迟同步 + 进程内互斥
+  - 白名单自动提交（`git add` 限定路径）；`fetch` → `rebase` → `push`，从不 force push
+  - 冲突暂停自动同步、保留冲突现场；解决后 `/shared-memory sync` 或「立即同步」恢复
+  - `INDEX.md` 自动生成：文件监听（约 1 秒）与每次同步前重建
+  - 注册 `shared-memory` 技能（正文取仓库里的 SKILL.md，注入实际 memoryDir）
+  - `/shared-memory status`、`/shared-memory sync` 命令
+  - 只读 JSON 路由，供设置页读取状态、列表、正文和触发手动同步
+- 浏览器端 `settings.section`「共享记忆」页面：状态卡片、搜索/类型/状态筛选、记忆列表、正文查看、立即同步
+- 记忆仓库骨架：`README.md`、`profile.md`、`skills/shared-memory/SKILL.md`、`memories/`、`projects/`、`archive/`
+- 中英文插件元数据 (`locale/zh.json`, `locale/en.json`)、图标、README
+- 33 个 node:test 单元/集成测试（含真实 git 双机同步与冲突场景）

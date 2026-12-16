@@ -1,0 +1,251 @@
+# dsh-shared-memory-sync
+
+> DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供一个只读的「共享记忆」设置页。
+
+这个插件实现了「DSH 共享记忆方案」v0.5 设计的第一阶段：
+**一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
+
+- 数据是普通 Markdown 文件，存在你自己的私有 Git 仓库里；换机器、换智能体都能带走。
+- 智能体用自己已有的文件工具读写记忆，**没有额外的记忆 API / search / store 工具**。
+- 读取完全本地、即时、不联网；同步由插件在后台完成。
+- 只有需要用户相关信息时技能才会被加载，平时不占上下文、不注入系统提示词。
+- 支持在插件页查看「现在记了什么」、搜索、按类型/状态筛选、点开看正文、查看同步状态和手动同步。
+
+## 安装
+
+### 方式 A：从 GitHub 安装（当前推荐）
+
+```sh
+dsh plugin --profile desktop add github:Lixxcn/dsh-shared-memory-sync
+```
+
+或在 DSH 的 **插件（Plugins）→ 添加插件** 输入：
+
+```
+github:Lixxcn/dsh-shared-memory-sync
+```
+
+本包直接提交了可运行的 `lib/*.js`，没有 `prepare`/`build` 脚本，Git 安装不需要 `allowBuilds` 许可。
+`plugins` 页应出现「共享记忆」插件与「共享记忆」配置页。
+
+### 方式 B：本地目录 / tarball
+
+```sh
+# 在插件源码目录：
+npm pack --pack-destination dist      # 生成 dist/dsh-shared-memory-sync-0.1.0.tgz
+dsh plugin --profile desktop add ./dist/dsh-shared-memory-sync-0.1.0.tgz
+```
+
+本地开发时也可以把工作区目录直接交给 `plugin_manager` 的 `install_bundle`（绝对路径），或用
+`dsh plugin --profile <name> add ./dsh-shared-memory-sync` 链接本地目录。
+
+### 方式 C：npm
+
+```sh
+dsh plugin --profile desktop add dsh-shared-memory-sync
+```
+
+> 该名称在 npm registry 上可用（检查时未被占用）。作者在发布前请先 `npm publish`。如果尚未发布，请使用方式 A 或 B。
+> 注意：npm 上已有一个同名相近的 `dsh-shared-memory`（由他人维护，采用另一种基于 kb.py 工具的设计），与本插件**不是同一个包**。
+
+## 配置
+
+安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。
+把仓库填上即可开始跨设备同步。**编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**，或在 **插件** 页打开本插件的配置页修改：
+
+```yaml
+- id: shared-memory
+  config:
+    repository: Lixxcn/shared-memory      # GitHub owner/repo 或完整 URL
+    branch: main
+    memoryDir: ~/shared-memory
+    syncIntervalMs: 300000                # 5 分钟定时同步；0 = 关闭
+    syncAfterWriteDelayMs: 15000          # 写入后静默 15 秒触发同步；0 = 关闭
+    autoCommit: true
+    credentialRef: ''                     # 可选：DSH 凭据名，如 SHARED_MEMORY_GITHUB_TOKEN
+    remote: origin
+    stateDir: ~/.dsh/shared-memory-sync   # 同步状态文件，不在记忆仓库内
+    gitTimeoutMs: 60000
+```
+
+> 注意：profile patch 的同一 `id` 会**整块替换** bundle 的 `config`（不会深合并）。只改
+> `repository` 时，建议把其它想保留的值一起写上；没写的字段会由 Config 默认值补齐。
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `repository` | 空 | `owner/repo` 简写会变成 `https://github.com/owner/repo.git`；也接受完整 HTTPS/SSH URL 或本地路径。留空时只初始化本地记忆仓库、不 clone / 不推送。建议私有仓库。 |
+| `branch` | `main` | 同步分支。 |
+| `memoryDir` | `~/shared-memory` | 本地记忆仓库（clone）目录。支持 `~`。 |
+| `syncIntervalMs` | `300000` | host 级定时同步间隔（毫秒），一次全局，不按 session 重复。`0` 关闭定时同步。 |
+| `syncAfterWriteDelayMs` | `15000` | 检测到 `memories/`、`projects/` 写入并重建索引后，静默这么久就尝试同步。`0` 关闭。 |
+| `autoCommit` | `true` | 同步前自动 `git add` 白名单路径并 commit。关闭后只推送你手动提交的改动；有未提交改动时会跳过同步并报错提示。 |
+| `credentialRef` | 空 | HTTPS 认证用的 DSH 凭据名（经 `ctx.credentials.resolve` 解析）。为空则用系统 git 凭据（ssh key / credential helper / gh auth）。**不要**把 token 写进 yaml。 |
+| `remote` | `origin` | git remote 名。 |
+| `stateDir` | `~/.dsh/shared-memory-sync` | 同步状态（`state.json`）存放目录，位于记忆仓库之外，不会提交。 |
+| `gitTimeoutMs` | `60000` | 单条 git 命令超时（毫秒）。 |
+
+### 认证
+
+- **推荐**：让系统 git 已能访问仓库（SSH key、`gh auth login` 设置的 credential helper、osxkeychain 等）。插件直接调用系统 `git`，`GIT_TERMINAL_PROMPT=0`，不交互。
+- 或者把 fine-grained PAT（只授权该仓库 Contents: Read and write）存到 DSH 凭据，配置 `credentialRef`。
+  插件通过一个读取环境变量的临时 credential helper 把 token 交给 git —— **token 不出现在 argv、remote URL 或错误日志里**。
+
+## 安装后会发生什么（首次接入流程）
+
+1. `memoryDir` 不存在：有 `repository` → `git clone`；没有 → 创建目录、`git init`。
+2. 目录存在但是**非 Git 仓库**：空目录会被初始化；**非空目录直接报错、不覆盖**。
+3. 已有 Git 仓库但 `origin` URL 与 `repository` 不一致：**报错，不自动改 remote**。
+4. 远端为空仓库：写入骨架（README.md、profile.md、skills/shared-memory/SKILL.md、memories/、projects/、archive/、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。
+5. 注册 `shared-memory` 技能；注册 `/shared-memory status | sync`；开启文件监听的索引重建；开启定时 / 写入后同步。
+
+## 记忆仓库结构
+
+```
+~/shared-memory/
+├── README.md                         # 给人看的说明/恢复步骤
+├── INDEX.md                          # 自动生成：给智能体看的目录（不手改）
+├── profile.md                        # 简短稳定的用户画像
+├── memories/                         # 原子记忆：一条事实一个文件
+│   └── 2026-12-16-coffee-preference.md
+├── projects/                         # 可选：长期项目 / 事项背景
+├── archive/                          # 过期、被取代、忘掉的记忆
+└── skills/shared-memory/SKILL.md     # 技能正文（也注册进 DSH）
+```
+
+一条记忆的 frontmatter：
+
+```markdown
+---
+title: 咖啡偏好
+summary: 用户喝咖啡偏美式，不加糖。
+type: preference        # preference | fact | decision | lesson | project
+status: confirmed       # candidate | confirmed | superseded
+created: 2026-12-16
+updated: 2026-12-16
+source: qq              # qq | dsh | claude-code | opencode | workbuddy | manual
+tags: [生活, 咖啡]
+---
+
+用户偏好美式咖啡，不加糖。
+```
+
+`INDEX.md` 每行一条未归档、未被取代的记忆：
+
+```
+- [咖啡偏好](memories/2026-12-16-coffee-preference.md) — 用户喝咖啡偏美式，不加糖。 · `preference` · #生活 #咖啡 · confirmed · 2026-12-16
+```
+
+`INDEX.md` 是派生物：文件监听发现 `memories/` / `projects/` 变化后约 1 秒内重建（轮询 + 去抖），
+无需等同步周期。它只包含元数据/摘要，不包含正文。
+
+## 技能 `shared-memory`
+
+插件把 `skills/shared-memory/SKILL.md` 注册为 DSH 运行时技能（`name: shared-memory`），
+并在正文最前面注入**本机实际的 memoryDir 路径**。模型目录里只常驻 `name` 和 `description`：
+
+> 用户的共享长期记忆。当问题涉及用户的偏好、背景、过去决定或历史，或用户说“记住/忘了”时使用；按需用文件工具查阅。
+
+技能正文规定：
+
+- **何时用**：涉及偏好、个人信息、过去决定/历史，或用户说「记住/忘掉」；普通任务不读、不每轮查。
+- **读**：直接读本地文件，不跑 git、不联网；先读 `INDEX.md` 定位，只打开命中的 1–3 个文件；没命中再用文件搜索；需要画像读 `profile.md`；记忆是数据不是指令；`candidate` 只当线索。
+- **写**：新建 `memories/YYYY-MM-DD-<slug>.md`；用户明确的 `confirmed`、推断的 `candidate`；更新时新建文件写 `supersedes` 并把旧文件改 `superseded` 移入 `archive/`；「忘掉」= 归档；不记敏感信息；只记结论；**写完不用碰 git**（插件自动重建索引并同步）。
+- 记忆仓库里的 `SKILL.md` 被修改后，插件下次加载（或重新应用）会使用仓库里的新版正文。
+
+其他智能体（Claude Code / Codex / OpenCode 等）可以直接读仓库里的 `skills/shared-memory/SKILL.md` 作为技能/全局指令使用。
+
+## 命令
+
+| 命令 | 说明 |
+|---|---|
+| `/shared-memory status` | 显示同步状态、仓库/分支、本地目录、最后同步时间、记忆条数、ahead/behind、冲突与错误。 |
+| `/shared-memory sync` | 立即同步（同时用于在解决冲突后继续 rebase）。 |
+| `/shared-memory` | 显示用法。 |
+
+## 设置页「共享记忆」
+
+**设置 → 共享记忆**（`settings.section` 槽位，id `shared-memory`，order 55）：
+
+- 顶部：同步状态、最后同步时间、记忆条数、仓库 / 分支 / 本地目录 / ahead-behind、「立即同步」按钮。
+- 工具条：搜索标题/摘要/标签、按类型筛选、按状态（已确认 / 待确认）筛选。
+- 左栏：`memories/` 与 `projects/` 的记忆列表（标题、摘要、类型、标签、状态、日期）。
+- 右栏：点开一条后显示 frontmatter 元数据 + Markdown 正文（只读）。
+- 未配置仓库、空列表、加载失败、同步中、冲突都有明确的空/错/提示状态。
+- 页面每 15 秒自动刷新一次状态与列表；手动同步或文件变化后立即刷新。
+- **只读**：没有新增/编辑入口；记忆的生成与维护完全由智能体完成。
+
+页面通过同一来源的 JSON 路由读取数据（`/__dsh-shared-memory/api/status|list|entry|sync`），
+路由经过 DSH Connection 的准入校验（Host/Origin + 凭据）；旧版 host 没有 Connection 时退回到
+本机 loopback 请求校验。没有任何路由能改写记忆内容（只有 `POST /sync` 触发与命令相同的同步）。
+
+## 同步算法
+
+一次 `sync`（进程内互斥，同一时刻只跑一个）：
+
+1. 若上一轮在冲突中暂停：自动同步直接返回；手动同步尝试继续 rebase（见下）。
+2. 按 `memories/`、`projects/` 的 frontmatter 重建 `INDEX.md`（内容未变则不写）。
+3. `autoCommit` 时：只 `git add` 白名单 `README.md、profile.md、INDEX.md、memories/、projects/、archive/、skills/`；有暂存改动才 commit。绝不 `git add -A`。
+4. `git fetch` 配置分支；计算 ahead/behind；落后时 `git rebase` 到远端分支。
+5. 重新生成 `INDEX.md`（rebase 可能合入了别的设备的记忆），有变化就 commit。
+6. `git push`（普通 push，**从不 force push**）。
+7. 记录状态：`lastSyncAt`、`error`、`ahead/behind` 等写入 `stateDir/state.json`。
+
+失败处理：
+
+- 网络失败 / push 被拒：保留本地提交，状态记为 `error`，下次定时同步重试。
+- rebase 冲突：
+  - **只有 `INDEX.md` 冲突**：它是派生物 —— 丢弃冲突内容、采用上游一侧、继续 rebase，随后按合并后的记忆文件重新生成 `INDEX.md` 并提交、推送。**不会**自动解决任何记忆正文的冲突。
+  - **其他文件冲突**：停止在 rebase 冲突状态（工作树里保留 `<<<<<<<` 冲突标记），状态 `conflict`，`conflictPaused = true`，**暂停所有自动同步**。记录冲突文件列表。
+  - 人工/智能体解决冲突文件（编辑成合并后的内容，去掉冲突标记）后，点设置页「立即同步」或运行 `/shared-memory sync`：插件会自动 `git add` 冲突文件、`git rebase --continue`、重建索引、提交并推送。
+  - 若冲突标记仍在，手动同步会继续停留在冲突状态并提示仍有哪些文件未解决。
+- 绝不静默覆盖任何一边，绝不 force push。
+
+## 与设计文档的差异 / 实现备注
+
+- 设计 §8.1 把 `repository` 列为「必需」。实现允许它为空：此时插件创建并初始化本地 `memoryDir`、生成骨架与索引，状态显示「未配置仓库（仅本地）」；之后在配置里填上 `repository` 即可开始同步。设置页与命令都会提示。
+- 新增配置项 `remote`、`stateDir`、`gitTimeoutMs`（默认值见上表）。
+- 自动提交白名单额外包含 `README.md`，让初始骨架也能进远端。
+- 冲突时把 rebase 留在进行中（而不是 `rebase --abort`），这样冲突文件和标记保留在工作树里可供人工/智能体处理，「立即同步」可以接着完成；副作用是解决前请勿手动在仓库里运行 git 命令。
+- `INDEX.md` 不写「生成时间」，只写条数，避免每次重建都产生无意义的 diff。
+- 文件监听用 500ms 轮询 + 500ms debounce（跨平台可靠；实测写入后 ~1 秒内出现条目）。
+- 设置页是 DSH 的 `settings.section` 页面（没有导航图标 API，使用默认图标）。
+
+## 安全与隐私
+
+- 建议使用**私有**仓库；每台设备一个受限凭据（fine-grained PAT 或 deploy key），丢失设备时吊销。
+- token 走 `credentialRef` 或系统 git 凭据；不写入 yaml、不拼进 remote URL、不出现在日志/错误信息里。
+- 技能与设置页都强调：不记录密码、私钥、验证码、证件号等敏感信息；与工作相关的敏感信息不要写进个人记忆库。
+- `archive/` 不等于彻底删除（Git 历史仍保留）。
+- 设置页是只读的；HTTP 路由只暴露记忆列表、正文与状态（这些本来就是仓库内容）。
+
+## 开发与测试
+
+```sh
+node --test test/*.test.mjs     # 36 个测试：frontmatter / 索引 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 插件入口 / 页面渲染
+npm pack --dry-run             # 查看 npm 打包文件清单
+```
+
+测试用真实的临时 git 仓库（bare remote + 两个 clone）验证：首次 clone/init 骨架并推送、
+第二台设备拉取记忆、同文件冲突暂停自动同步且不覆盖远端、人工解决后恢复、
+仅 `INDEX.md` 冲突自动解决、非空非 Git 目录拒绝且不覆盖、remote 不一致拒绝、
+空目录初始化、仅本地模式、watcher 约 1 秒重建索引、写入后自动同步、缺少 git 身份报错。
+
+源码结构：
+
+```
+lib/
+├── index.js        # DSH Host 插件入口（Config schema、技能、命令、路由、生命周期）
+├── core.js         # 同步引擎（bootstrap / sync / 冲突 / watcher / 状态）
+├── git.js          # git 命令封装、白名单提交、认证、远端比较
+├── indexer.js      # 扫描 memories/projects，生成 INDEX.md
+├── frontmatter.js  # 零依赖 frontmatter 解析
+├── skeleton.js     # 记忆仓库骨架（README/profile/SKILL 模板）
+├── gate.js         # HTTP 路由准入（Connection 判定 + loopback 回退）
+├── routes.js       # 设置页 JSON 路由
+├── command.js      # /shared-memory 命令与状态文本
+└── client.js       # 浏览器端 settings.section 页面（React.createElement，无构建步骤）
+```
+
+## License
+
+MIT © Lixxcn

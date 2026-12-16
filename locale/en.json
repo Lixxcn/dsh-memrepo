@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Shared memory",
+    "description": "Personal long-term memory as a Git-synced Markdown repository: background clone, timed and after-write sync, a generated INDEX.md, and the shared-memory skill for agents to read and write on demand. The read-only Shared memory settings page lists, filters and syncs memories, and /shared-memory status | sync are available as commands. Set repository (owner/repo or URL) in the plugin config; with it empty, memory stays local."
+  }
+}

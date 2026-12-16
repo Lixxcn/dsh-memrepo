@@ -1,0 +1,75 @@
+{
+  "name": "dsh-shared-memory-sync",
+  "version": "0.1.0",
+  "description": "DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 shared-memory 技能，并提供只读记忆查看页。",
+  "license": "MIT",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "shared-memory",
+    "memory",
+    "skills",
+    "git-sync",
+    "共享记忆"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.18.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:watch": "node --test --watch test/*.test.mjs",
+    "pack:check": "npm pack --dry-run",
+    "pack:tarball": "npm pack --pack-destination dist"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lixxcn/dsh-shared-memory-sync.git"
+  },
+  "homepage": "https://github.com/Lixxcn/dsh-shared-memory-sync#readme",
+  "bugs": {
+    "url": "https://github.com/Lixxcn/dsh-shared-memory-sync/issues"
+  },
+  "author": "Lixxcn",
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "3.20.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

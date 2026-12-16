@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import { apply, Config, inject, name } from '../lib/index.js'
+import { initGitEnv, makeTemp, silentLogger, waitFor, writeMemory } from './helpers.mjs'
+
+initGitEnv()
+
+function makeFakeCtx() {
+  /** @type {any[]} */
+  const skills = []
+  /** @type {any[]} */
+  const commands = []
+  /** @type {any[]} */
+  const routes = []
+  /** @type {(() => void)[]} */
+  const disposers = []
+
+  const ctx = {
+    logger: silentLogger(),
+    get(serviceName) {
+      if (serviceName === 'skills') {
+        return {
+          register(skill) {
+            skills.push(skill)
+            return () => {
+              const index = skills.indexOf(skill)
+              if (index !== -1) skills.splice(index, 1)
+            }
+          },
+        }
+      }
+      if (serviceName === 'commands') {
+        return {
+          register(definition) {
+            commands.push(definition)
+            return () => {
+              const index = commands.indexOf(definition)
+              if (index !== -1) commands.splice(index, 1)
+            }
+          },
+        }
+      }
+      return undefined
+    },
+    effect(fn) {
+      const disposer = fn()
+      if (typeof disposer === 'function') disposers.push(disposer)
+      return disposer
+    },
+    inject(deps, callback) {
+      if (deps.includes('webServer')) {
+        // The route handler is invoked directly by the test, so only the
+        // registration surface has to look real.
+        callback({
+          effect: ctx.effect,
+          webServer: {
+            host: '127.0.0.1',
+            register(route) {
+              routes.push(route)
+              return () => {}
+            },
+          },
+        })
+      }
+      if (deps.includes('connection')) {
+        callback({
+          effect: ctx.effect,
+          'connection.authentication': {},
+          connection: {
+            admit(request) {
+              const host = request.headers.host
+              if (host !== '127.0.0.1:1234') return { rejection: 403 }
+              return { peer: { id: 'test-peer' } }
+            },
+          },
+        })
+      }
+    },
+  }
+
+  return {
+    ctx,
+    skills,
+    commands,
+    routes,
+    dispose() {
+      for (const dispose of disposers.reverse()) {
+        try {
+          dispose()
+        } catch {
+          // ignore
+        }
+      }
+    },
+  }
+}
+
+function callRoute(route, { method = 'GET', url = route.path, host = '127.0.0.1:1234' } = {}) {
+  return new Promise((resolve, reject) => {
+    const headers = {}
+    const res = {
+      headersSent: false,
+      statusCode: 0,
+      body: '',
+      setHeader(key, value) {
+        headers[key.toLowerCase()] = value
+      },
+      writeHead(status, extra) {
+        this.statusCode = status
+        this.headersSent = true
+        if (extra) Object.assign(headers, extra)
+      },
+      end(chunk) {
+        this.body += chunk ?? ''
+        resolve({ status: this.statusCode, headers, body: this.body })
+      },
+    }
+    try {
+      route.handler({ method, url, headers: { host }, socket: { remoteAddress: '127.0.0.1' }, resume() {} }, res)
+    } catch (error) {
+      reject(error)
+    }
+  })
+}
+
+test('Config applies defaults and rejects out-of-range values', () => {
+  assert.equal(name, 'shared-memory-sync')
+  assert.deepEqual([...inject].sort(), ['commands', 'skills'])
+  const defaults = Config({})
+  assert.equal(defaults.repository, '')
+  assert.equal(defaults.branch, 'main')
+  assert.equal(defaults.memoryDir, '~/shared-memory')
+  assert.equal(defaults.syncIntervalMs, 300000)
+  assert.equal(defaults.syncAfterWriteDelayMs, 15000)
+  assert.equal(defaults.autoCommit, true)
+  assert.equal(defaults.credentialRef, '')
+  assert.equal(defaults.stateDir, '~/.dsh/shared-memory-sync')
+  assert.throws(() => Config({ syncIntervalMs: -1 }))
+  assert.throws(() => Config({ gitTimeoutMs: 10 }))
+})
+
+test('apply registers the skill, the command, the routes and bootstraps local memory', async () => {
+  const tmp = makeTemp('sm-apply-')
+  const memoryDir = path.join(tmp, 'shared-memory')
+  const stateDir = path.join(tmp, 'state')
+  const fake = makeFakeCtx()
+  try {
+    apply(fake.ctx, {
+      repository: '',
+      branch: 'main',
+      memoryDir,
+      stateDir,
+      syncIntervalMs: 0,
+      syncAfterWriteDelayMs: 0,
+    })
+
+    await waitFor(() => fs.existsSync(path.join(memoryDir, 'INDEX.md')), 4000)
+
+    // Skill registration: name/description from SKILL.md, actual memoryDir injected.
+    await waitFor(() => fake.skills.length > 0, 2000)
+    const skill = fake.skills.find((entry) => entry.name === 'shared-memory')
+    assert.ok(skill, 'shared-memory skill must be registered')
+    assert.match(skill.description, /共享长期记忆/)
+    assert.ok(skill.content.includes(memoryDir), 'skill content should inject the real memoryDir')
+    assert.match(skill.content, /## 读取/)
+    assert.match(skill.content, /## 写入/)
+    assert.equal(skill.provider, 'shared-memory-sync')
+    assert.equal(skill.source, 'runtime')
+
+    // Command registration and handler.
+    assert.equal(fake.commands.length, 1)
+    assert.equal(fake.commands[0].name, 'shared-memory')
+    assert.match(fake.commands[0].description, /status \| sync/)
+    const statusResult = await fake.commands[0].handler({ rawInput: 'status' })
+    assert.equal(statusResult.kind, 'success')
+    assert.match(statusResult.text, /共享记忆：/)
+
+    // Routes: status / list / entry / sync.
+    const paths = fake.routes.map((route) => route.path).sort()
+    assert.deepEqual(paths, [
+      '/__dsh-shared-memory/api/entry',
+      '/__dsh-shared-memory/api/list',
+      '/__dsh-shared-memory/api/status',
+      '/__dsh-shared-memory/api/sync',
+    ])
+
+    const statusRoute = fake.routes.find((route) => route.path.endsWith('/status'))
+    const statusResponse = await callRoute(statusRoute)
+    assert.equal(statusResponse.status, 200)
+    const statusBody = JSON.parse(statusResponse.body)
+    assert.equal(statusBody.ok, true)
+    assert.equal(statusBody.status.state, 'unconfigured')
+    assert.equal(statusBody.status.memoryDir, memoryDir)
+
+    // A foreign Host is refused by the gate even though the fake connection
+    // admits only 127.0.0.1:1234.
+    const refused = await callRoute(statusRoute, { host: 'evil.example:80' })
+    assert.equal(refused.status, 403)
+
+    // Write a memory, rebuild the index through the core via the entry route
+    // after refreshing: list reads the filesystem directly, so it sees it.
+    writeMemory(memoryDir, 'memories/2026-12-16-plugin-test.md', {
+      title: '插件测试记忆',
+      summary: '通过插件入口写入。',
+      tags: ['测试'],
+    })
+    const listRoute = fake.routes.find((route) => route.path.endsWith('/list'))
+    const listResponse = await callRoute(listRoute)
+    const listBody = JSON.parse(listResponse.body)
+    assert.equal(listBody.ok, true)
+    assert.equal(listBody.entries.length, 1)
+    assert.equal(listBody.entries[0].title, '插件测试记忆')
+
+    const entryRoute = fake.routes.find((route) => route.path.endsWith('/entry'))
+    const entryResponse = await callRoute(entryRoute, {
+      url: `/__dsh-shared-memory/api/entry?path=${encodeURIComponent('memories/2026-12-16-plugin-test.md')}`,
+    })
+    assert.equal(entryResponse.status, 200)
+    const entryBody = JSON.parse(entryResponse.body)
+    assert.equal(entryBody.ok, true)
+    assert.match(entryBody.body, /通过插件入口写入|正文/)
+    assert.doesNotMatch(entryBody.body, /title:/)
+
+    const badEntry = await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=README.md' })
+    assert.equal(badEntry.status, 400)
+
+    // POST /sync on an unconfigured (local-only) repo reports unconfigured.
+    const syncRoute = fake.routes.find((route) => route.path.endsWith('/sync'))
+    const syncResponse = await callRoute(syncRoute, { method: 'POST' })
+    assert.equal(syncResponse.status, 200)
+    assert.equal(JSON.parse(syncResponse.body).status.state, 'unconfigured')
+
+    const wrongMethod = await callRoute(syncRoute, { method: 'GET' })
+    assert.equal(wrongMethod.status, 405)
+  } finally {
+    fake.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,358 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { SharedMemoryCore } from '../lib/core.js'
+import { initBareRemote, initGitEnv, git, makeTemp, silentLogger, sleep, waitFor, writeMemory } from './helpers.mjs'
+
+initGitEnv()
+
+function setup() {
+  const tmp = makeTemp('sm-sync-')
+  const remote = path.join(tmp, 'remote.git')
+  initBareRemote(remote)
+  const dirA = path.join(tmp, 'machine-a', 'shared-memory')
+  const dirB = path.join(tmp, 'machine-b', 'shared-memory')
+  const make = (name, dir) => new SharedMemoryCore(
+    {
+      repository: remote,
+      branch: 'main',
+      memoryDir: dir,
+      stateDir: path.join(tmp, `state-${name}`),
+      syncIntervalMs: 0,
+      syncAfterWriteDelayMs: 0,
+    },
+    { logger: silentLogger(), pollIntervalMs: 5000, debounceMs: 10 },
+  )
+  return { tmp, remote, dirA, dirB, coreA: make('a', dirA), coreB: make('b', dirB) }
+}
+
+async function cleanup(tmp) {
+  fs.rmSync(tmp, { recursive: true, force: true })
+}
+
+test('bootstrap clones/initialises an empty remote, pushes skeleton, and a second machine receives memories', async () => {
+  const { tmp, remote, dirA, dirB, coreA, coreB } = setup()
+  try {
+    const statusA = await coreA.bootstrap()
+    assert.equal(statusA.state, 'ok', `unexpected A status: ${JSON.stringify(statusA)}`)
+    assert.equal(statusA.configured, true)
+    assert.ok(fs.existsSync(path.join(dirA, 'INDEX.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'profile.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'skills/shared-memory/SKILL.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'README.md')))
+    assert.match(git(remote, ['branch', '--list']), /main/)
+    assert.match(git(remote, ['log', '--oneline', 'main']), /memory: sync/)
+
+    const statusB = await coreB.bootstrap()
+    assert.equal(statusB.state, 'ok', `unexpected B status: ${JSON.stringify(statusB)}`)
+    assert.ok(fs.existsSync(path.join(dirB, 'INDEX.md')))
+    assert.ok(fs.existsSync(path.join(dirB, 'skills/shared-memory/SKILL.md')))
+
+    writeMemory(dirA, 'memories/2026-12-16-coffee.md', {
+      title: '咖啡偏好',
+      summary: '用户喝咖啡偏美式，不加糖。',
+      type: 'preference',
+      tags: ['生活', '咖啡'],
+    })
+    const syncA = await coreA.sync({ manual: true })
+    assert.equal(syncA.state, 'ok', JSON.stringify(syncA))
+    assert.equal(syncA.memoryCount, 1)
+
+    const syncB = await coreB.sync({ manual: true })
+    assert.equal(syncB.state, 'ok', JSON.stringify(syncB))
+    assert.ok(fs.existsSync(path.join(dirB, 'memories/2026-12-16-coffee.md')))
+    const indexB = fs.readFileSync(path.join(dirB, 'INDEX.md'), 'utf8')
+    assert.match(indexB, /咖啡偏好/)
+    assert.match(indexB, /memories\/2026-12-16-coffee\.md/)
+    assert.equal(syncB.memoryCount, 1)
+  } finally {
+    await cleanup(tmp)
+  }
+})
+
+test('conflicting edits stop auto sync without force pushing, and a manual sync resumes after resolution', async () => {
+  const { tmp, remote, dirA, dirB, coreA, coreB } = setup()
+  try {
+    await coreA.bootstrap()
+    await coreB.bootstrap()
+
+    writeMemory(dirA, 'memories/2026-12-16-same.md', {
+      title: 'A 的版本',
+      summary: '来自 A 的记忆。',
+      body: 'A 写的正文。',
+    })
+    assert.equal((await coreA.sync({ manual: true })).state, 'ok')
+
+    writeMemory(dirB, 'memories/2026-12-16-same.md', {
+      title: 'B 的版本',
+      summary: '来自 B 的记忆。',
+      body: 'B 写的正文。',
+    })
+    const conflicted = await coreB.sync({ manual: true })
+    assert.equal(conflicted.state, 'conflict', JSON.stringify(conflicted))
+    assert.equal(conflicted.conflictPaused, true)
+    assert.ok(conflicted.conflictFiles.includes('memories/2026-12-16-same.md'))
+
+    // The remote still carries A's version: nothing was overwritten or force pushed.
+    assert.match(git(remote, ['show', 'main:memories/2026-12-16-same.md']), /A 写的正文/)
+
+    // Auto sync stays paused while the conflict is unresolved.
+    const paused = await coreB.sync({ manual: false })
+    assert.equal(paused.state, 'conflict')
+
+    // The working tree carries conflict markers for the human / agent to resolve.
+    const conflictFile = path.join(dirB, 'memories/2026-12-16-same.md')
+    assert.match(fs.readFileSync(conflictFile, 'utf8'), /<<<<<<</)
+
+    // An unresolved manual sync leaves the conflict state in place.
+    const stillConflicted = await coreB.sync({ manual: true })
+    assert.equal(stillConflicted.state, 'conflict')
+
+    // Resolve by writing the merged note (no markers), then sync manually.
+    writeMemory(dirB, 'memories/2026-12-16-same.md', {
+      title: '合并后的记忆',
+      summary: 'A 和 B 的合并结果。',
+      body: '合并后的正文内容。',
+    })
+    const resolved = await coreB.sync({ manual: true })
+    assert.equal(resolved.state, 'ok', JSON.stringify(resolved))
+    assert.equal(resolved.conflictPaused, false)
+    assert.deepEqual(resolved.conflictFiles, [])
+    assert.match(git(remote, ['show', 'main:memories/2026-12-16-same.md']), /合并后的正文内容/)
+
+    const syncA = await coreA.sync({ manual: true })
+    assert.equal(syncA.state, 'ok')
+    assert.match(fs.readFileSync(path.join(dirA, 'memories/2026-12-16-same.md'), 'utf8'), /合并后的正文内容/)
+    assert.match(fs.readFileSync(path.join(dirA, 'INDEX.md'), 'utf8'), /合并后的记忆/)
+  } finally {
+    await cleanup(tmp)
+  }
+})
+
+test('a conflict confined to INDEX.md is resolved automatically from the merged memory files', async () => {
+  const { tmp, remote, dirA, dirB, coreA, coreB } = setup()
+  try {
+    await coreA.bootstrap()
+    await coreB.bootstrap()
+
+    writeMemory(dirA, 'memories/2026-12-16-a.md', { title: 'A 新增', summary: 'A 的记忆。' })
+    assert.equal((await coreA.sync({ manual: true })).state, 'ok')
+
+    writeMemory(dirB, 'memories/2026-12-16-b.md', { title: 'B 新增', summary: 'B 的记忆。' })
+    const result = await coreB.sync({ manual: true })
+    assert.equal(result.state, 'ok', JSON.stringify(result))
+    assert.equal(result.conflictPaused, false)
+
+    const indexB = fs.readFileSync(path.join(dirB, 'INDEX.md'), 'utf8')
+    assert.match(indexB, /A 新增/)
+    assert.match(indexB, /B 新增/)
+    const remoteIndex = git(remote, ['show', 'main:INDEX.md'])
+    assert.match(remoteIndex, /A 新增/)
+    assert.match(remoteIndex, /B 新增/)
+    assert.doesNotMatch(remoteIndex, /<<<<<<</)
+    assert.match(git(remote, ['ls-tree', '--name-only', 'main', 'memories/']), /2026-12-16-a\.md/)
+    assert.match(git(remote, ['ls-tree', '--name-only', 'main', 'memories/']), /2026-12-16-b\.md/)
+  } finally {
+    await cleanup(tmp)
+  }
+})
+
+test('non-empty non-git memoryDir fails loudly and is left untouched', async () => {
+  const tmp = makeTemp('sm-nongit-')
+  try {
+    const dir = path.join(tmp, 'shared-memory')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'precious.txt'), 'do not touch')
+    const core = new SharedMemoryCore(
+      { repository: path.join(tmp, 'unused.git'), memoryDir: dir, stateDir: path.join(tmp, 'state') },
+      { logger: silentLogger() },
+    )
+    await assert.rejects(() => core.bootstrap(), /不是一个 Git 仓库|非空/)
+    assert.equal(fs.readFileSync(path.join(dir, 'precious.txt'), 'utf8'), 'do not touch')
+    assert.equal(fs.existsSync(path.join(dir, '.git')), false)
+    assert.equal(fs.existsSync(path.join(dir, 'INDEX.md')), false)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('an existing remote that disagrees with the configured repository is not rewritten', async () => {
+  const { tmp, dirA, coreA } = setup()
+  try {
+    await coreA.bootstrap()
+    const other = path.join(tmp, 'other.git')
+    initBareRemote(other)
+    const before = git(dirA, ['remote', 'get-url', 'origin'])
+    const core = new SharedMemoryCore(
+      { repository: other, branch: 'main', memoryDir: dirA, stateDir: path.join(tmp, 'state-x') },
+      { logger: silentLogger() },
+    )
+    await assert.rejects(() => core.bootstrap(), /remote.*不一致|不一致/)
+    assert.equal(git(dirA, ['remote', 'get-url', 'origin']), before)
+  } finally {
+    await cleanup(tmp)
+  }
+})
+
+test('an existing empty directory is initialised; missing skeleton files are filled without overwriting', async () => {
+  const tmp = makeTemp('sm-empty-')
+  try {
+    const remote = path.join(tmp, 'remote.git')
+    initBareRemote(remote)
+    const dir = path.join(tmp, 'shared-memory')
+    fs.mkdirSync(dir, { recursive: true })
+    const core = new SharedMemoryCore(
+      { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await core.bootstrap()
+    assert.equal(status.state, 'ok', JSON.stringify(status))
+    assert.ok(fs.existsSync(path.join(dir, '.git')))
+    assert.ok(fs.existsSync(path.join(dir, 'INDEX.md')))
+
+    // Customised README must survive a second bootstrap; missing files are re-added.
+    fs.writeFileSync(path.join(dir, 'README.md'), 'my own readme')
+    fs.rmSync(path.join(dir, 'profile.md'))
+    const core2 = new SharedMemoryCore(
+      { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    await core2.bootstrap()
+    assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), 'my own readme')
+    assert.ok(fs.existsSync(path.join(dir, 'profile.md')))
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('local-only mode (empty repository) creates the skeleton without a remote and reports unconfigured', async () => {
+  const tmp = makeTemp('sm-local-')
+  try {
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      { repository: '', memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await core.bootstrap()
+    assert.equal(status.state, 'unconfigured')
+    assert.equal(status.configured, false)
+    assert.ok(fs.existsSync(path.join(dir, 'README.md')))
+    assert.ok(fs.existsSync(path.join(dir, '.git')))
+    assert.ok(fs.existsSync(path.join(dir, 'INDEX.md')))
+
+    writeMemory(dir, 'memories/2026-12-16-local.md', { title: '本地记忆' })
+    const rebuilt = await core.rebuildIndex()
+    assert.equal(rebuilt.changed, true)
+    assert.match(fs.readFileSync(path.join(dir, 'INDEX.md'), 'utf8'), /本地记忆/)
+
+    const skill = core.getSkill()
+    assert.equal(skill.name, 'shared-memory')
+    assert.match(skill.description, /共享长期记忆/)
+    assert.match(skill.content, new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+
+    const entry = await core.readEntry('memories/2026-12-16-local.md')
+    assert.equal(entry.entry.title, '本地记忆')
+    assert.doesNotMatch(entry.body, /title:/)
+    await assert.rejects(() => core.readEntry('../../etc/passwd'))
+    await assert.rejects(() => core.readEntry('README.md'))
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('the watcher rebuilds INDEX.md about a second after a memory file is written', async () => {
+  const tmp = makeTemp('sm-watch-')
+  try {
+    const remote = path.join(tmp, 'remote.git')
+    initBareRemote(remote)
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      {
+        repository: remote,
+        memoryDir: dir,
+        stateDir: path.join(tmp, 'state'),
+        syncIntervalMs: 0,
+        syncAfterWriteDelayMs: 0,
+      },
+      { logger: silentLogger(), pollIntervalMs: 20, debounceMs: 20 },
+    )
+    await core.start()
+    try {
+      assert.equal(core.getStatus().state, 'ok')
+      const indexFile = path.join(dir, 'INDEX.md')
+      assert.doesNotMatch(fs.readFileSync(indexFile, 'utf8'), /新写入的记忆/)
+      writeMemory(dir, 'memories/2026-12-16-new.md', { title: '新写入的记忆', summary: '由 watcher 重建索引。' })
+      await waitFor(() => fs.readFileSync(indexFile, 'utf8').includes('新写入的记忆'), 3000)
+      assert.equal(core.getStatus().memoryCount, 1)
+    } finally {
+      core.stop()
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('the after-write sync is scheduled and pushes without a manual command', async () => {
+  const tmp = makeTemp('sm-autosync-')
+  try {
+    const remote = path.join(tmp, 'remote.git')
+    initBareRemote(remote)
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      {
+        repository: remote,
+        memoryDir: dir,
+        stateDir: path.join(tmp, 'state'),
+        syncIntervalMs: 0,
+        syncAfterWriteDelayMs: 120,
+      },
+      { logger: silentLogger(), pollIntervalMs: 20, debounceMs: 20 },
+    )
+    await core.start()
+    try {
+      assert.equal(core.getStatus().state, 'ok')
+      writeMemory(dir, 'memories/2026-12-16-auto.md', { title: '自动同步' })
+      await waitFor(() => {
+        try {
+          return core.getStatus().state === 'ok' && /自动同步/.test(git(remote, ['show', 'main:memories/2026-12-16-auto.md']))
+        } catch {
+          return false
+        }
+      }, 5000)
+      const remoteIndex = git(remote, ['show', 'main:INDEX.md'])
+      assert.match(remoteIndex, /自动同步/)
+      assert.equal(core.getStatus().state, 'ok')
+    } finally {
+      core.stop()
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a missing git identity produces a clear error instead of inventing one', async () => {
+  const tmp = makeTemp('sm-noident-')
+  const savedGlobal = process.env.GIT_CONFIG_GLOBAL
+  try {
+    const cfg = path.join(tmp, 'empty-gitconfig')
+    fs.writeFileSync(cfg, '')
+    process.env.GIT_CONFIG_GLOBAL = cfg
+    const remote = path.join(tmp, 'remote.git')
+    initBareRemote(remote)
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await core.bootstrap()
+    assert.equal(status.state, 'error', JSON.stringify(status))
+    assert.match(status.error, /git 身份|user\.name|user\.email/)
+    assert.ok(!fs.existsSync(path.join(dir, '.git/config')) || !/identity/i.test(fs.readFileSync(path.join(dir, '.git/config'), 'utf8')))
+  } finally {
+    if (savedGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL
+    else process.env.GIT_CONFIG_GLOBAL = savedGlobal
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import test from 'node:test'
+import React from 'react'
+import { renderToString } from 'react-dom/server'
+
+const require = createRequire(import.meta.url)
+
+/**
+ * Load lib/client.js the way DSH's client module loader does: the script calls
+ * window.__ModuleLoader__.load({ id, factory }) and the factory receives a
+ * require function for the shared module table (only "react" is needed).
+ */
+async function loadClient() {
+  /** @type {any} */
+  let definition
+  globalThis.window = {
+    __ModuleLoader__: {
+      load(def) {
+        definition = def
+      },
+    },
+  }
+  await import('../lib/client.js?client-ui-test')
+  assert.ok(definition, 'client script must register a module definition')
+  assert.equal(definition.id, 'dsh-shared-memory-sync')
+  const plugin = definition.factory((name) => {
+    if (name === 'react') return React
+    return require(name)
+  })
+  return plugin
+}
+
+test('client module registers a settings.section with localized dictionaries', async () => {
+  const plugin = await loadClient()
+  assert.deepEqual(plugin.inject, ['slots', 'locale'])
+  assert.equal(typeof plugin.apply, 'function')
+
+  /** @type {any[]} */
+  const dictionaries = []
+  /** @type {any[]} */
+  const registrations = []
+  const ctx = {
+    effect(fn) {
+      return fn()
+    },
+    locale: {
+      register(ns, dicts) {
+        dictionaries.push({ ns, dicts })
+        return () => {}
+      },
+      bind(ns) {
+        const entry = dictionaries.find((item) => item.ns === ns)
+        return (key) => entry?.dicts?.zh?.[key] ?? key
+      },
+    },
+    slots: {
+      inject(slotName, callback) {
+        assert.equal(slotName, 'settings.section')
+        return callback()
+      },
+      register(options, component) {
+        registrations.push({ options, component })
+        return () => {}
+      },
+    },
+  }
+
+  plugin.apply(ctx)
+
+  assert.equal(dictionaries.length, 1)
+  assert.equal(dictionaries[0].ns, 'shared-memory')
+  assert.equal(dictionaries[0].dicts.zh.nav, '共享记忆')
+  assert.equal(dictionaries[0].dicts.en.nav, 'Shared memory')
+  // Both baseline locale dictionaries must cover the same keys.
+  assert.deepEqual(Object.keys(dictionaries[0].dicts.zh).sort(), Object.keys(dictionaries[0].dicts.en).sort())
+
+  assert.equal(registrations.length, 1)
+  const { options, component } = registrations[0]
+  assert.equal(options.name, 'settings.section')
+  assert.equal(options.id, 'shared-memory')
+  assert.equal(typeof options.label, 'function')
+  assert.equal(options.label(), '共享记忆')
+
+  const t = ctx.locale.bind('shared-memory')
+  const html = renderToString(React.createElement(component, { t }))
+  assert.match(html, /共享记忆/)
+  assert.match(html, /立即同步/)
+  assert.match(html, /还没有记忆/)
+  assert.match(html, /选择一条记忆查看正文/)
+  assert.match(html, /--dsw-alias-label-primary/)
+  // Must not pull a second React copy or a Harness client package into the bundle.
+  const source = (await import('node:fs')).readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /@deepseek-ai\/dsh-client-ui-primitives/)
+  assert.doesNotMatch(source, /require\(['"]@deepseek-ai\//)
+})
