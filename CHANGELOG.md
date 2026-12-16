@@ -17,4 +17,4 @@
 - 浏览器端 `settings.section`「共享记忆」页面：状态卡片、搜索/类型/状态筛选、记忆列表、正文查看、立即同步
 - 记忆仓库骨架：`README.md`、`profile.md`、`skills/shared-memory/SKILL.md`、`memories/`、`projects/`、`archive/`
 - 中英文插件元数据 (`locale/zh.json`, `locale/en.json`)、图标、README
-- 33 个 node:test 单元/集成测试（含真实 git 双机同步与冲突场景）
+- 36 个 node:test 单元/集成测试（含真实 git 双机同步与冲突场景、插件入口与设置页渲染冒烟）

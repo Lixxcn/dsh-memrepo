@@ -2,7 +2,7 @@
 
 > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供一个只读的「共享记忆」设置页。
 
-这个插件实现了「DSH 共享记忆方案」v0.5 设计的第一阶段：
+这个插件实现了「DSH 共享记忆方案」v0.5 设计（见 [docs/design.md](docs/design.md)）的第一阶段：
 **一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
 
 - 数据是普通 Markdown 文件，存在你自己的私有 Git 仓库里；换机器、换智能体都能带走。
@@ -12,6 +12,8 @@
 - 支持在插件页查看「现在记了什么」、搜索、按类型/状态筛选、点开看正文、查看同步状态和手动同步。
 
 ## 安装
+
+> 仓库地址：https://github.com/Lixxcn/dsh-shared-memory-sync 。v0.1.0 的预打包 tarball 在 Releases 里。
 
 ### 方式 A：从 GitHub 安装（当前推荐）
 
