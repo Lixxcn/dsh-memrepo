@@ -333,6 +333,39 @@ test('the after-write sync is scheduled and pushes without a manual command', as
   }
 })
 
+test('watcher auto-syncs USER.md edits made by the memory tool', async () => {
+  const tmp = makeTemp('sm-core-watch-')
+  try {
+    const remote = path.join(tmp, 'remote.git')
+    initBareRemote(remote)
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 120 },
+      { logger: silentLogger(), pollIntervalMs: 20, debounceMs: 20 },
+    )
+    await core.start()
+    try {
+      const result = core.runMemoryTool({
+        target: 'user',
+        operations: [{ action: 'add', content: '用户偏好中文回答。' }],
+      })
+      assert.equal(result.success, true, JSON.stringify(result))
+      await waitFor(() => {
+        try {
+          return git(remote, ['show', 'main:USER.md']).includes('用户偏好中文回答。')
+        } catch {
+          return false
+        }
+      }, 5000)
+      assert.equal(core.getStatus().state, 'ok')
+    } finally {
+      core.stop()
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
 test('a missing git identity produces a clear error instead of inventing one', async () => {
   const tmp = makeTemp('sm-noident-')
   const savedGlobal = process.env.GIT_CONFIG_GLOBAL

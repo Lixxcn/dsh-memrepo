@@ -250,7 +250,7 @@ tags: [生活, 咖啡]
 ## 开发与测试
 
 ```sh
-node --test test/*.test.mjs     # 39 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 插件入口 / 页面渲染
+node --test test/*.test.mjs     # 40 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 插件入口 / 页面渲染
 npm pack --dry-run             # 查看 npm 打包文件清单
 ```
 
