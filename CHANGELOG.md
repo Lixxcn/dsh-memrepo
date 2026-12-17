@@ -1,5 +1,10 @@
 # Changelog
 
+## 未发布（在 0.1.1 之后）
+
+- 侧边栏新增「共享记忆」入口（`sidebar.panellist`）和 `main` 全局面板；点侧边栏图标即可直接打开同一页面，查看记忆、编辑仓库设置、立即同步。
+- 页面组件同时注册 `settings.section` 与 `main`；新增跟随主题色的 SVG 图标和主面板滚动/顶部安全区样式。
+
 ## 0.1.1 — 2026-12-17
 
 - 设置页新增「仓库设置」表单：可直接编辑 `repository` / `branch` / `credentialRef`，保存经 DSH config-editor 写回配置并重载插件。

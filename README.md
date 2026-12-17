@@ -53,7 +53,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 ## 配置
 
 安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。
- 把仓库填上即可开始跨设备同步。打开 **设置 → 共享记忆**（或 **插件 → 共享记忆 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
+把仓库填上即可开始跨设备同步。打开侧边栏的 **共享记忆** 图标（或 **设置 → 共享记忆** / **插件 → 共享记忆 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
  也可以手动 **编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**：
 
 ```yaml
@@ -165,9 +165,9 @@ tags: [生活, 咖啡]
 | `/shared-memory sync` | 立即同步（同时用于在解决冲突后继续 rebase）。 |
 | `/shared-memory` | 显示用法。 |
 
-## 设置页「共享记忆」
+## 「共享记忆」页面（侧边栏 / 设置）
 
-**设置 → 共享记忆**（`settings.section` 槽位，id `shared-memory`，order 55）：
+同一个页面有多个入口：**侧边栏的「共享记忆」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 共享记忆** / **插件 → 共享记忆 → 配置**（`settings.section` 槽位，id `shared-memory`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
 
  - 顶部：同步状态、最后同步时间、记忆条数、仓库 / 分支 / 本地目录 / ahead-behind、「立即同步」按钮。
  - 「仓库设置」表单：`repository`、`branch`、`credentialRef`，点「保存仓库设置」后应用并自动同步。
@@ -212,7 +212,7 @@ tags: [生活, 咖啡]
 - 冲突时把 rebase 留在进行中（而不是 `rebase --abort`），这样冲突文件和标记保留在工作树里可供人工/智能体处理，「立即同步」可以接着完成；副作用是解决前请勿手动在仓库里运行 git 命令。
 - `INDEX.md` 不写「生成时间」，只写条数，避免每次重建都产生无意义的 diff。
 - 文件监听用 500ms 轮询 + 500ms debounce（跨平台可靠；实测写入后 ~1 秒内出现条目）。
-- 设置页是 DSH 的 `settings.section` 页面（没有导航图标 API，使用默认图标）。
+- 页面同时注册为 `settings.section` 和全局 `main` 面板（侧边栏 `sidebar.panellist` 图标，order 20）；图标用 `currentColor` 的 SVG，跟随主题。
 
 ## 安全与隐私
 

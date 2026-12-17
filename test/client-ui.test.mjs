@@ -56,7 +56,6 @@ test('client module registers a settings.section with localized dictionaries', a
     },
     slots: {
       inject(slotName, callback) {
-        assert.equal(slotName, 'settings.section')
         return callback()
       },
       register(options, component) {
@@ -75,9 +74,9 @@ test('client module registers a settings.section with localized dictionaries', a
   // Both baseline locale dictionaries must cover the same keys.
   assert.deepEqual(Object.keys(dictionaries[0].dicts.zh).sort(), Object.keys(dictionaries[0].dicts.en).sort())
 
-  assert.equal(registrations.length, 1)
-  const { options, component } = registrations[0]
-  assert.equal(options.name, 'settings.section')
+  assert.equal(registrations.length, 3)
+  const byName = (name) => registrations.find((registration) => registration.options.name === name)
+  const { options, component } = byName('settings.section')
   assert.equal(options.id, 'shared-memory')
   assert.equal(typeof options.label, 'function')
   assert.equal(options.label(), '共享记忆')
@@ -92,6 +91,22 @@ test('client module registers a settings.section with localized dictionaries', a
   assert.match(html, /还没有记忆/)
   assert.match(html, /选择一条记忆查看正文/)
   assert.match(html, /--dsw-alias-label-primary/)
+
+  const main = byName('main')
+  assert.ok(main)
+  assert.equal(main.options.key, 'shared-memory')
+  assert.equal(main.options.locale, 'shared-memory')
+  const mainHtml = renderToString(React.createElement(main.component, { t }))
+  assert.match(mainHtml, /sm-panel-page/)
+  assert.match(mainHtml, /仓库设置/)
+
+  const sidebar = byName('sidebar.panellist')
+  assert.ok(sidebar)
+  assert.equal(sidebar.options.id, 'shared-memory')
+  assert.equal(sidebar.options.order, 20)
+  assert.equal(sidebar.options.label(), '共享记忆')
+  const iconHtml = renderToString(React.createElement(sidebar.component, { size: 16, active: true }))
+  assert.match(iconHtml, /<svg/)
   // Must not pull a second React copy or a Harness client package into the bundle.
   const source = (await import('node:fs')).readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /@deepseek-ai\/dsh-client-ui-primitives/)
