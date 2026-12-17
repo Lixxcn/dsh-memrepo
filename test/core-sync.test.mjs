@@ -352,7 +352,7 @@ test('watcher auto-syncs USER.md edits made by the memory tool', async () => {
       assert.equal(result.success, true, JSON.stringify(result))
       await waitFor(() => {
         try {
-          return git(remote, ['show', 'main:USER.md']).includes('用户偏好中文回答。')
+          return core.getStatus().state === 'ok' && git(remote, ['show', 'main:USER.md']).includes('用户偏好中文回答。')
         } catch {
           return false
         }
