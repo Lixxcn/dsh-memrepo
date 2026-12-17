@@ -12,7 +12,7 @@
 
 ## 安装
 
-> 仓库地址：https://github.com/Lixxcn/dsh-shared-memory-sync 。v0.1.0 的预打包 tarball 在 Releases 里。
+> 仓库地址：https://github.com/Lixxcn/dsh-shared-memory-sync 。仓库源码即最新版；`dist/` 里的旧 tarball 可能过期，离线安装请按方式 B 重新打包。
 
 ### 方式 A：从 GitHub 安装（当前推荐）
 
@@ -33,8 +33,8 @@ github:Lixxcn/dsh-shared-memory-sync
 
 ```sh
 # 在插件源码目录：
-npm pack --pack-destination dist      # 生成 dist/dsh-shared-memory-sync-0.1.0.tgz
-dsh plugin --profile desktop add ./dist/dsh-shared-memory-sync-0.1.0.tgz
+npm pack --pack-destination dist      # 生成 dist/dsh-shared-memory-sync-<version>.tgz
+dsh plugin --profile desktop add ./dist/dsh-shared-memory-sync-0.2.0.tgz
 ```
 
 本地开发时也可以把工作区目录直接交给 `plugin_manager` 的 `install_bundle`（绝对路径），或用
@@ -142,7 +142,6 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 - 内置技能要求：核心记忆只用 `memory` 工具编辑，不要直接改 `USER.md` / `MEMORY.md`（否则绕过字符预算）。
 - 页面「记忆文件」页签顶部的「核心记忆」卡片会列出两个文件、条目数、字符用量和第一条预览；点开 `USER.md` / `MEMORY.md` 即可在右侧看到完整内容。
 
-一条记忆的 frontmatter：
 一条记忆的 frontmatter：
 
 ```markdown
@@ -254,7 +253,7 @@ tags: [生活, 咖啡]
 ## 开发与测试
 
 ```sh
-node --test test/*.test.mjs     # 43 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 旧文件迁移清理 / 插件入口 / 页面渲染
+node --test test/*.test.mjs     # 44 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 旧文件迁移清理 / 插件入口 / 页面渲染
 npm pack --dry-run             # 查看 npm 打包文件清单
 ```
 

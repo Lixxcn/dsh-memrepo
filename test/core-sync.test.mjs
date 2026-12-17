@@ -455,3 +455,32 @@ test('profile.md is removed when USER.md already exists; non-empty legacy archiv
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('onSynced receives the final status and lastCommit follows the latest successful commit', async () => {
+  const tmp = makeTemp('sm-onsynced-')
+  const remote = path.join(tmp, 'remote.git')
+  initBareRemote(remote)
+  const dir = path.join(tmp, 'shared-memory')
+  const seen = []
+  const core = new SharedMemoryCore(
+    { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+    { logger: silentLogger(), pollIntervalMs: 5000, onSynced: (status) => seen.push(status.state) },
+  )
+  try {
+    const boot = await core.bootstrap()
+    assert.equal(boot.state, 'ok', JSON.stringify(boot))
+    assert.ok(seen.length >= 1)
+    assert.ok(seen.every((state) => state === 'ok' || state === 'unconfigured'))
+    assert.equal(boot.lastCommit, git(dir, ['rev-parse', '--short', 'HEAD']).trim())
+
+    writeMemory(dir, 'memories/2026-12-17-callback.md', { title: '回调测试' })
+    const synced = await core.sync({ manual: true })
+    assert.equal(synced.state, 'ok', JSON.stringify(synced))
+    assert.equal(synced.lastCommit, git(dir, ['rev-parse', '--short', 'HEAD']).trim())
+    assert.equal(seen[seen.length - 1], 'ok')
+    assert.equal(core.getStatus().lastCommit, synced.lastCommit)
+  } finally {
+    core.stop()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
