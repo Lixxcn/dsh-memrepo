@@ -1,6 +1,6 @@
 # dsh-shared-memory-sync
 
-> DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供一个只读的「共享记忆」设置页。
+ > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供「共享记忆」页面（记忆内容只读 + 仓库配置）。
 
 这个插件实现了「DSH 共享记忆方案」v0.5 设计（见 [docs/design.md](docs/design.md)）的第一阶段：
 **一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
@@ -9,7 +9,7 @@
 - 智能体用自己已有的文件工具读写记忆，**没有额外的记忆 API / search / store 工具**。
 - 读取完全本地、即时、不联网；同步由插件在后台完成。
 - 只有需要用户相关信息时技能才会被加载，平时不占上下文、不注入系统提示词。
-- 支持在插件页查看「现在记了什么」、搜索、按类型/状态筛选、点开看正文、查看同步状态和手动同步。
+ - 支持在页面查看「现在记了什么」、搜索、按类型/状态筛选、点开看正文、查看同步状态和手动同步；页面里的「仓库设置」可直接填 GitHub 仓库地址。
 
 ## 安装
 
@@ -53,7 +53,8 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 ## 配置
 
 安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。
-把仓库填上即可开始跨设备同步。**编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**，或在 **插件** 页打开本插件的配置页修改：
+ 把仓库填上即可开始跨设备同步。打开 **设置 → 共享记忆**（或 **插件 → 共享记忆 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
+ 也可以手动 **编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**：
 
 ```yaml
 - id: shared-memory
@@ -168,17 +169,18 @@ tags: [生活, 咖啡]
 
 **设置 → 共享记忆**（`settings.section` 槽位，id `shared-memory`，order 55）：
 
-- 顶部：同步状态、最后同步时间、记忆条数、仓库 / 分支 / 本地目录 / ahead-behind、「立即同步」按钮。
+ - 顶部：同步状态、最后同步时间、记忆条数、仓库 / 分支 / 本地目录 / ahead-behind、「立即同步」按钮。
+ - 「仓库设置」表单：`repository`、`branch`、`credentialRef`，点「保存仓库设置」后应用并自动同步。
 - 工具条：搜索标题/摘要/标签、按类型筛选、按状态（已确认 / 待确认）筛选。
 - 左栏：`memories/` 与 `projects/` 的记忆列表（标题、摘要、类型、标签、状态、日期）。
 - 右栏：点开一条后显示 frontmatter 元数据 + Markdown 正文（只读）。
 - 未配置仓库、空列表、加载失败、同步中、冲突都有明确的空/错/提示状态。
 - 页面每 15 秒自动刷新一次状态与列表；手动同步或文件变化后立即刷新。
-- **只读**：没有新增/编辑入口；记忆的生成与维护完全由智能体完成。
+ - **记忆内容只读**：没有新增/编辑记忆的入口；记忆的生成与维护完全由智能体完成。仓库设置表单是页面唯一的编辑入口。
 
-页面通过同一来源的 JSON 路由读取数据（`/__dsh-shared-memory/api/status|list|entry|sync`），
+ 页面通过同一来源的 JSON 路由读取数据（`/__dsh-shared-memory/api/status|list|entry|sync|config`），
 路由经过 DSH Connection 的准入校验（Host/Origin + 凭据）；旧版 host 没有 Connection 时退回到
-本机 loopback 请求校验。没有任何路由能改写记忆内容（只有 `POST /sync` 触发与命令相同的同步）。
+ 本机 loopback 请求校验。`POST /config` 只保存仓库配置（经 DSH config-editor），没有任何路由能改写记忆正文。
 
 ## 同步算法
 
@@ -218,7 +220,7 @@ tags: [生活, 咖啡]
 - token 走 `credentialRef` 或系统 git 凭据；不写入 yaml、不拼进 remote URL、不出现在日志/错误信息里。
 - 技能与设置页都强调：不记录密码、私钥、验证码、证件号等敏感信息；与工作相关的敏感信息不要写进个人记忆库。
 - `archive/` 不等于彻底删除（Git 历史仍保留）。
-- 设置页是只读的；HTTP 路由只暴露记忆列表、正文与状态（这些本来就是仓库内容）。
+ - 设置页的记忆内容是只读的；HTTP 路由只暴露记忆列表、正文与状态（这些本来就是仓库内容），`POST /config` 只写仓库设置。
 
 ## 开发与测试
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
@@ -97,7 +98,7 @@ function makeFakeCtx() {
   }
 }
 
-function callRoute(route, { method = 'GET', url = route.path, host = '127.0.0.1:1234' } = {}) {
+function callRoute(route, { method = 'GET', url = route.path, host = '127.0.0.1:1234', body } = {}) {
   return new Promise((resolve, reject) => {
     const headers = {}
     const res = {
@@ -117,10 +118,24 @@ function callRoute(route, { method = 'GET', url = route.path, host = '127.0.0.1:
         resolve({ status: this.statusCode, headers, body: this.body })
       },
     }
+    const req = new EventEmitter()
+    req.method = method
+    req.url = url
+    req.headers = { host }
+    req.socket = { remoteAddress: '127.0.0.1' }
+    req.resume = () => {}
     try {
-      route.handler({ method, url, headers: { host }, socket: { remoteAddress: '127.0.0.1' }, resume() {} }, res)
+      route.handler(req, res)
     } catch (error) {
       reject(error)
+      return
+    }
+    if (body !== undefined) {
+      const text = typeof body === 'string' ? body : JSON.stringify(body)
+      setImmediate(() => {
+        req.emit('data', Buffer.from(text))
+        req.emit('end')
+      })
     }
   })
 }
@@ -180,6 +195,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     // Routes: status / list / entry / sync.
     const paths = fake.routes.map((route) => route.path).sort()
     assert.deepEqual(paths, [
+      '/__dsh-shared-memory/api/config',
       '/__dsh-shared-memory/api/entry',
       '/__dsh-shared-memory/api/list',
       '/__dsh-shared-memory/api/status',
@@ -193,6 +209,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.equal(statusBody.ok, true)
     assert.equal(statusBody.status.state, 'unconfigured')
     assert.equal(statusBody.status.memoryDir, memoryDir)
+    assert.equal(statusBody.status.credentialRef, '')
 
     // A foreign Host is refused by the gate even though the fake connection
     // admits only 127.0.0.1:1234.
@@ -234,6 +251,38 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
     const wrongMethod = await callRoute(syncRoute, { method: 'GET' })
     assert.equal(wrongMethod.status, 405)
+
+    // POST /config saves the repository fields through DSH's config editor.
+    const configEdits = []
+    const configEntry = {
+      options: { id: 'shared-memory', config: { repository: '', branch: 'main', credentialRef: '' } },
+    }
+    const originalGet = fake.ctx.get
+    fake.ctx.fiber = { entry: configEntry }
+    fake.ctx.get = (serviceName) => {
+      if (serviceName !== 'configEditor') return originalGet(serviceName)
+      return {
+        entries: () => [configEntry],
+        async edit(target, change) {
+          target.options.config = change(structuredClone(target.options.config), {})
+          configEdits.push(target.options.config)
+        },
+      }
+    }
+    const configRoute = fake.routes.find((route) => route.path.endsWith('/config'))
+    const configResponse = await callRoute(configRoute, {
+      method: 'POST',
+      body: { repository: 'Lixxcn/shared-memory', branch: 'main', credentialRef: 'SHARED_MEMORY_GITHUB_TOKEN' },
+    })
+    assert.equal(configResponse.status, 200)
+    assert.deepEqual(JSON.parse(configResponse.body), { ok: true })
+    assert.deepEqual(configEdits, [{
+      repository: 'Lixxcn/shared-memory',
+      branch: 'main',
+      credentialRef: 'SHARED_MEMORY_GITHUB_TOKEN',
+    }])
+    const invalidConfig = await callRoute(configRoute, { method: 'POST', body: { repository: 5 } })
+    assert.equal(invalidConfig.status, 400)
   } finally {
     fake.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })

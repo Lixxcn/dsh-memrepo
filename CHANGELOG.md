@@ -1,5 +1,11 @@
 # Changelog
 
+## 未发布 (在 0.1.0 之后)
+
+- 设置页新增「仓库设置」表单：可直接编辑 `repository` / `branch` / `credentialRef`，保存经 DSH config-editor 写回配置并重载插件。
+- 新增 `POST /__dsh-shared-memory/api/config`（同源准入校验）；状态接口补 `credentialRef` 字段供表单回填。
+- 更新 README 与设置页文案：记忆内容只读，仓库设置可编辑。
+
 ## 0.1.0 — 2026-12-16
 
 首个版本，按《DSH 共享记忆方案》v0.5 设计实现：
