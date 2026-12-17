@@ -91,6 +91,11 @@ test('client module registers a settings.section with localized dictionaries', a
   assert.match(html, /还没有记忆/)
   assert.match(html, /选择一条记忆查看正文/)
   assert.match(html, /--dsw-alias-label-primary/)
+  assert.match(html, /role="tablist"/)
+  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>记忆文件</)
+  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>配置</)
+  assert.ok(html.indexOf('>记忆文件<') < html.indexOf('>配置<'), '配置 must be the second tab')
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2)
 
   const main = byName('main')
   assert.ok(main)
