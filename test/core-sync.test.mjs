@@ -39,7 +39,8 @@ test('bootstrap clones/initialises an empty remote, pushes skeleton, and a secon
     assert.equal(statusA.state, 'ok', `unexpected A status: ${JSON.stringify(statusA)}`)
     assert.equal(statusA.configured, true)
     assert.ok(fs.existsSync(path.join(dirA, 'INDEX.md')))
-    assert.ok(fs.existsSync(path.join(dirA, 'profile.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'USER.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'MEMORY.md')))
     assert.ok(fs.existsSync(path.join(dirA, 'skills/shared-memory/SKILL.md')))
     assert.ok(fs.existsSync(path.join(dirA, 'README.md')))
     assert.match(git(remote, ['branch', '--list']), /main/)
@@ -214,14 +215,14 @@ test('an existing empty directory is initialised; missing skeleton files are fil
 
     // Customised README must survive a second bootstrap; missing files are re-added.
     fs.writeFileSync(path.join(dir, 'README.md'), 'my own readme')
-    fs.rmSync(path.join(dir, 'profile.md'))
+    fs.rmSync(path.join(dir, 'USER.md'))
     const core2 = new SharedMemoryCore(
       { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
       { logger: silentLogger() },
     )
     await core2.bootstrap()
     assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), 'my own readme')
-    assert.ok(fs.existsSync(path.join(dir, 'profile.md')))
+    assert.ok(fs.existsSync(path.join(dir, 'USER.md')))
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

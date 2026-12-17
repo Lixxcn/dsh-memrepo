@@ -15,6 +15,10 @@ function makeFakeCtx() {
   const commands = []
   /** @type {any[]} */
   const routes = []
+  /** @type {any[]} */
+  const tools = []
+  /** @type {any[]} */
+  const promptSections = []
   /** @type {(() => void)[]} */
   const disposers = []
 
@@ -78,6 +82,28 @@ function makeFakeCtx() {
           },
         })
       }
+      if (deps.includes('systemPrompt')) {
+        callback({
+          effect: ctx.effect,
+          systemPrompt: {
+            section(definition) {
+              promptSections.push(definition)
+              return () => {}
+            },
+          },
+        })
+      }
+      if (deps.includes('tools')) {
+        callback({
+          effect: ctx.effect,
+          tools: {
+            register(definition) {
+              tools.push(definition)
+              return () => {}
+            },
+          },
+        })
+      }
     },
   }
 
@@ -86,6 +112,8 @@ function makeFakeCtx() {
     skills,
     commands,
     routes,
+    tools,
+    promptSections,
     dispose() {
       for (const dispose of disposers.reverse()) {
         try {
@@ -152,8 +180,11 @@ test('Config applies defaults and rejects out-of-range values', () => {
   assert.equal(defaults.autoCommit, true)
   assert.equal(defaults.credentialRef, '')
   assert.equal(defaults.stateDir, '~/.dsh/shared-memory-sync')
+  assert.equal(defaults.userCharLimit, 1375)
+  assert.equal(defaults.memoryCharLimit, 2200)
   assert.throws(() => Config({ syncIntervalMs: -1 }))
   assert.throws(() => Config({ gitTimeoutMs: 10 }))
+  assert.throws(() => Config({ userCharLimit: 0 }))
 })
 
 test('apply registers the skill, the command, the routes and bootstraps local memory', async () => {
@@ -183,6 +214,28 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.match(skill.content, /## 写入/)
     assert.equal(skill.provider, 'shared-memory-sync')
     assert.equal(skill.source, 'runtime')
+
+    // Hermes-style bounded core memory: one `memory` tool and a frozen prompt section.
+    assert.equal(fake.tools.length, 1)
+    const memoryTool = fake.tools[0]
+    assert.equal(memoryTool.name, 'memory')
+    assert.equal(memoryTool.parameters.properties.target.enum.includes('user'), true)
+    const corePrompt = fake.promptSections.find((section) => section.name === 'shared-memory:core')
+    assert.ok(corePrompt)
+    assert.equal(corePrompt.interpolate, false)
+    assert.equal(typeof corePrompt.text, 'function')
+    const oldSession = {}
+    const emptySnapshot = corePrompt.text({ session: oldSession })
+    assert.match(emptySnapshot, /no entries yet/)
+    const added = await memoryTool.execute({
+      target: 'user',
+      operations: [{ action: 'add', content: '用户偏好手冲咖啡。' }],
+    }, {})
+    assert.equal(added.success, true)
+    assert.match(added.usage, /\/1,375 chars/)
+    assert.equal(fs.readFileSync(path.join(memoryDir, 'USER.md'), 'utf8'), '用户偏好手冲咖啡。')
+    assert.equal(corePrompt.text({ session: oldSession }), emptySnapshot, 'existing session stays frozen')
+    assert.match(corePrompt.text({ session: {} }), /用户偏好手冲咖啡。/)
 
     // Command registration and handler.
     assert.equal(fake.commands.length, 1)

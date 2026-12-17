@@ -1,6 +1,14 @@
 # Changelog
 
-## 未发布（在 0.1.1 之后）
+## 0.2.0 — 2026-12-17
+
+### Hermes 风格的有界核心记忆
+
+- 新增 `USER.md`（用户画像，1,375 字符）与 `MEMORY.md`（智能体笔记，2,200 字符）两个核心记忆文件；每个新会话通过 `systemPrompt.section` 以冻结快照自动注入，块头显示用量，条目用 `§` 分隔。
+- 注册 DSH `memory` 工具（target `user` / `memory`；add / patch / remove）。操作以 `operations` 批量原子提交，按最终结果检查字符预算；超限返回 `current_entries` 和需要腾出的字符数，要求先精简再添加，不静默丢弃。
+- 保留原有的详细记忆（`memories/`、`projects/`、`INDEX.md`）：核心记忆放每个会话都值得知道的事实，长篇详情仍按需查阅；技能正文同步改为两层规则。
+- 旧仓库的 `profile.md` 一次性迁移到 `USER.md`；未改动的旧内置 SKILL.md / README.md 自动刷新，自定义内容不会被覆盖。
+- 新增配置 `userCharLimit`（1375）、`memoryCharLimit`（2200）；`/shared-memory status` 和「记忆文件」页签显示核心记忆用量。
 
 - 侧边栏新增「共享记忆」入口（`sidebar.panellist`）和 `main` 全局面板；点侧边栏图标即可直接打开同一页面，查看记忆、编辑仓库设置、立即同步。
 - 页面组件同时注册 `settings.section` 与 `main`；新增跟随主题色的 SVG 图标和主面板滚动/顶部安全区样式。

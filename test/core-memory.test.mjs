@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import {
+  CORE_LIMIT_DEFAULTS,
+  coreCharCount,
+  parseCoreEntries,
+  readCoreEntries,
+  renderCoreMemorySnapshot,
+  runCoreMemoryTool,
+} from '../lib/core-memory.js'
+
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'sm-core-'))
+}
+
+test('memory tool adds, patches and removes bounded core entries with § delimiters', () => {
+  const dir = tempDir()
+  try {
+    const limits = { ...CORE_LIMIT_DEFAULTS }
+    let result = runCoreMemoryTool(dir, limits, {
+      target: 'user',
+      operations: [{ action: 'add', content: '用户偏好简洁回答。' }],
+    })
+    assert.equal(result.success, true)
+    assert.equal(result.entry_count, 1)
+    assert.match(result.usage, /1,375 chars/)
+    assert.equal(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), '用户偏好简洁回答。')
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'user',
+      operations: [{ action: 'add', content: '用户使用 macOS。' }],
+    })
+    assert.equal(result.success, true)
+    assert.equal(readCoreEntries(dir, 'user').length, 2)
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'),
+      '用户偏好简洁回答。\n§\n用户使用 macOS。',
+    )
+    assert.deepEqual(parseCoreEntries('a\n§\nb'), ['a', 'b'])
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'user',
+      operations: [{ action: 'add', content: '用户偏好简洁回答。' }],
+    })
+    assert.equal(result.success, true)
+    assert.equal(readCoreEntries(dir, 'user').length, 2, 'duplicate add changes nothing')
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'user',
+      operations: [{ action: 'patch', old_text: '简洁回答', content: '简短回答' }],
+    })
+    assert.equal(result.success, true)
+    assert.match(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), /用户偏好简短回答。/)
+    assert.match(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), /用户使用 macOS。/)
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'user',
+      operations: [{ action: 'remove', old_text: 'macOS' }],
+    })
+    assert.equal(result.success, true)
+    assert.deepEqual(readCoreEntries(dir, 'user'), ['用户偏好简短回答。'])
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('over-budget writes are rejected atomically with a consolidation hint', () => {
+  const dir = tempDir()
+  try {
+    const limits = { user: 1375, memory: 10 }
+    let result = runCoreMemoryTool(dir, limits, {
+      target: 'memory',
+      operations: [{ action: 'add', content: '1234567890' }],
+    })
+    assert.equal(result.success, true)
+    const before = fs.readFileSync(path.join(dir, 'MEMORY.md'), 'utf8')
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'memory',
+      operations: [{ action: 'add', content: 'x' }],
+    })
+    assert.equal(result.success, false)
+    assert.match(result.error, /4 chars over the limit/)
+    assert.deepEqual(result.current_entries, ['1234567890'])
+    assert.equal(fs.readFileSync(path.join(dir, 'MEMORY.md'), 'utf8'), before, 'failed batch is not written')
+
+    result = runCoreMemoryTool(dir, limits, {
+      target: 'memory',
+      operations: [
+        { action: 'patch', old_text: '1234567890', content: 'ABC' },
+        { action: 'add', content: 'XYZ' },
+      ],
+    })
+    assert.equal(result.success, true, JSON.stringify(result))
+    assert.equal(coreCharCount(readCoreEntries(dir, 'memory')), 9)
+    assert.equal(fs.readFileSync(path.join(dir, 'MEMORY.md'), 'utf8'), 'ABC\n§\nXYZ')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('memory tool rejects ambiguous or missing old_text and the prompt snapshot includes usage', () => {
+  const dir = tempDir()
+  try {
+    const limits = { ...CORE_LIMIT_DEFAULTS }
+    runCoreMemoryTool(dir, limits, { target: 'memory', operations: [
+      { action: 'add', content: 'alpha apple' },
+      { action: 'add', content: 'beta apple' },
+    ] })
+    const ambiguous = runCoreMemoryTool(dir, limits, {
+      target: 'memory', operations: [{ action: 'patch', old_text: 'apple', content: 'pear' }],
+    })
+    assert.equal(ambiguous.success, false)
+    assert.match(ambiguous.error, /matches multiple entries/)
+    assert.equal(ambiguous.matches.length, 2)
+    readCoreEntries(dir, 'memory')
+
+    const missing = runCoreMemoryTool(dir, limits, { target: 'memory', operations: [{ action: 'remove', old_text: 'nonexistent' }] })
+    assert.equal(missing.success, false)
+    assert.match(missing.error, /matched no entry/)
+
+    runCoreMemoryTool(dir, limits, { target: 'user', operations: [{ action: 'add', content: '用户偏好简洁回答。' }] })
+    const snapshot = renderCoreMemorySnapshot({ memoryDir: dir, userCharLimit: limits.user, memoryCharLimit: limits.memory })
+    assert.match(snapshot, /frozen snapshot/)
+    assert.match(snapshot, /USER PROFILE \(who the user is\)/)
+    assert.match(snapshot, /用户偏好简洁回答。/)
+    assert.match(snapshot, /MEMORY \(your personal notes\)/)
+    assert.match(snapshot, /— \d+\/2,200 chars/)
+    assert.match(snapshot, /INDEX\.md/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
