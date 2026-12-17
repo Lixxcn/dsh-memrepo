@@ -8,6 +8,7 @@ import {
   coreCharCount,
   parseCoreEntries,
   readCoreEntries,
+  readCoreMemoryView,
   renderCoreMemorySnapshot,
   runCoreMemoryTool,
 } from '../lib/core-memory.js'
@@ -130,6 +131,30 @@ test('memory tool rejects ambiguous or missing old_text and the prompt snapshot 
     assert.match(snapshot, /MEMORY \(your personal notes\)/)
     assert.match(snapshot, /— \d+\/2,200 chars/)
     assert.match(snapshot, /INDEX\.md/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('readCoreMemoryView returns raw text, parsed entries and live usage without modifying files', () => {
+  const dir = tempDir()
+  try {
+    const empty = readCoreMemoryView(dir, 'memory', 2200)
+    assert.equal(empty.file, 'MEMORY.md')
+    assert.equal(empty.raw, '')
+    assert.deepEqual(empty.entries, [])
+    assert.equal(empty.usage.chars, 0)
+    assert.equal(fs.existsSync(path.join(dir, 'MEMORY.md')), false, 'reading must not create the file')
+
+    fs.writeFileSync(path.join(dir, 'USER.md'), '用户偏好简洁回答。\n§\n用户使用 macOS。', 'utf8')
+    const view = readCoreMemoryView(dir, 'user', 1375)
+    assert.equal(view.file, 'USER.md')
+    assert.deepEqual(view.entries, ['用户偏好简洁回答。', '用户使用 macOS。'])
+    assert.equal(view.raw, '用户偏好简洁回答。\n§\n用户使用 macOS。')
+    assert.equal(view.usage.chars, view.raw.length)
+    assert.equal(view.usage.limit, 1375)
+    assert.equal(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), view.raw)
+    assert.throws(() => readCoreMemoryView(dir, 'other', 100), /unknown core memory target/)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

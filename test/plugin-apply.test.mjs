@@ -212,6 +212,8 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.ok(skill.content.includes(memoryDir), 'skill content should inject the real memoryDir')
     assert.match(skill.content, /## 读取/)
     assert.match(skill.content, /## 写入/)
+    assert.match(skill.content, /删除旧文件/, 'skill follows the current rule: replaced detailed memories are deleted')
+    assert.doesNotMatch(skill.content, /移入 `archive\/`/)
     assert.equal(skill.provider, 'shared-memory-sync')
     assert.equal(skill.source, 'runtime')
 
@@ -282,6 +284,17 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.equal(listBody.ok, true)
     assert.equal(listBody.entries.length, 1)
     assert.equal(listBody.entries[0].title, '插件测试记忆')
+    // The read-only viewer payload includes the bounded core memories too.
+    assert.equal(listBody.core.user.file, 'USER.md')
+    assert.deepEqual(listBody.core.user.entries, ['用户偏好手冲咖啡。'])
+    assert.equal(listBody.core.user.raw, '用户偏好手冲咖啡。')
+    assert.equal(listBody.core.user.usage.chars, '用户偏好手冲咖啡。'.length)
+    assert.equal(listBody.core.user.usage.limit, 1375)
+    assert.equal(listBody.status.coreMemory.user.chars, '用户偏好手冲咖啡。'.length)
+    assert.equal(listBody.core.memory.file, 'MEMORY.md')
+    assert.deepEqual(listBody.core.memory.entries, [])
+    assert.equal(listBody.core.memory.raw, '')
+    assert.equal(listBody.core.memory.usage.chars, 0)
 
     const entryRoute = fake.routes.find((route) => route.path.endsWith('/entry'))
     const entryResponse = await callRoute(entryRoute, {
@@ -295,6 +308,8 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
     const badEntry = await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=README.md' })
     assert.equal(badEntry.status, 400)
+    const coreEntry = await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=USER.md' })
+    assert.equal(coreEntry.status, 400, 'core files are served through list/core data, not as detailed entries')
 
     // POST /sync on an unconfigured (local-only) repo reports unconfigured.
     const syncRoute = fake.routes.find((route) => route.path.endsWith('/sync'))

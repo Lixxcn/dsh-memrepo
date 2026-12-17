@@ -9,6 +9,9 @@
 - 保留原有的详细记忆（`memories/`、`projects/`、`INDEX.md`）：核心记忆放每个会话都值得知道的事实，长篇详情仍按需查阅；技能正文同步改为两层规则。
 - 旧仓库的 `profile.md` 一次性迁移到 `USER.md`；未改动的旧内置 SKILL.md / README.md 自动刷新，自定义内容不会被覆盖。
 - 新增配置 `userCharLimit`（1375）、`memoryCharLimit`（2200）；`/shared-memory status` 和「记忆文件」页签显示核心记忆用量。
+- 迁移后删除被取代的旧 `profile.md`（不再保留副本），并清理旧版遗留的空 `archive/` 目录；自动提交白名单支持暂存这些删除。
+- 新方案不再归档被取代或忘掉的详细记忆：技能与仓库 README 改为要求直接删除旧文件（Git 历史仍保留）。内置模板刷新逻辑记录所有历史版本哈希，旧版未修改的 `SKILL.md` / `README.md` 可自动升级到新版；同步拉取到新版技能后会重新注册运行时技能。
+- 设置页「记忆文件」页签新增可点击的「核心记忆」卡片：列出 `USER.md` / `MEMORY.md` 的条目数、字符用量条与第一条预览，点开后在右侧查看完整正文；详细记忆状态计数改标为「详细记忆」。
 
 - 侧边栏新增「共享记忆」入口（`sidebar.panellist`）和 `main` 全局面板；点侧边栏图标即可直接打开同一页面，查看记忆、编辑仓库设置、立即同步。
 - 页面组件同时注册 `settings.section` 与 `main`；新增跟随主题色的 SVG 图标和主面板滚动/顶部安全区样式。
@@ -35,7 +38,7 @@
   - 注册 `shared-memory` 技能（正文取仓库里的 SKILL.md，注入实际 memoryDir）
   - `/shared-memory status`、`/shared-memory sync` 命令
   - 只读 JSON 路由，供设置页读取状态、列表、正文和触发手动同步
-- 浏览器端 `settings.section`「共享记忆」页面：状态卡片、搜索/类型/状态筛选、记忆列表、正文查看、立即同步
+- 浏览器端 `settings.section`「共享记忆」页面：状态卡片、搜索/类型/状态筛选、记忆列表、正文查看、立即同步（v0.2.0 起同时展示核心记忆）
 - 记忆仓库骨架：`README.md`、`profile.md`、`skills/shared-memory/SKILL.md`、`memories/`、`projects/`、`archive/`
 - 中英文插件元数据 (`locale/zh.json`, `locale/en.json`)、图标、README
 - 36 个 node:test 单元/集成测试（含真实 git 双机同步与冲突场景、插件入口与设置页渲染冒烟）

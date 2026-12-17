@@ -390,3 +390,68 @@ test('a missing git identity produces a clear error instead of inventing one', a
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('legacy profile.md migrates into USER.md and the replaced file (and empty archive) is deleted and pushed', async () => {
+  const tmp = makeTemp('sm-legacy-')
+  const dirA = path.join(tmp, 'machine-a', 'shared-memory')
+  const dirB = path.join(tmp, 'machine-b', 'shared-memory')
+  const remote = path.join(tmp, 'remote.git')
+  initBareRemote(remote)
+  const make = (dir) => new SharedMemoryCore(
+    { repository: remote, memoryDir: dir, stateDir: path.join(tmp, `state-${path.basename(path.dirname(dir))}`), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+    { logger: silentLogger() },
+  )
+  try {
+    const coreA = make(dirA)
+    await coreA.bootstrap()
+    // Recreate a pre-0.2.0 repository: old profile.md plus an empty archive/.
+    fs.rmSync(path.join(dirA, 'USER.md'))
+    fs.writeFileSync(path.join(dirA, 'profile.md'), '# 用户画像\n\n- 称呼：Lixx\n- 语言：中文\n', 'utf8')
+    fs.mkdirSync(path.join(dirA, 'archive'), { recursive: true })
+    fs.writeFileSync(path.join(dirA, 'archive', '.gitkeep'), '')
+    git(dirA, ['add', '-A'])
+    git(dirA, ['commit', '-q', '-m', 'legacy layout'])
+    git(dirA, ['push', '-q', 'origin', 'main'])
+
+    const coreB = make(dirB)
+    const statusB = await coreB.bootstrap()
+    assert.equal(statusB.state, 'ok', JSON.stringify(statusB))
+
+    assert.equal(fs.existsSync(path.join(dirB, 'USER.md')), true)
+    assert.equal(fs.readFileSync(path.join(dirB, 'USER.md'), 'utf8'), '# 用户画像\n\n- 称呼：Lixx\n- 语言：中文')
+    assert.equal(fs.existsSync(path.join(dirB, 'profile.md')), false, 'replaced profile.md must be deleted locally')
+    assert.equal(fs.existsSync(path.join(dirB, 'archive')), false, 'empty legacy archive directory must be removed')
+
+    const tree = git(remote, ['ls-tree', '-r', '--name-only', 'main']).split('\n')
+    assert.ok(!tree.includes('profile.md'), 'profile.md deletion must be pushed')
+    assert.ok(!tree.some((name) => name.startsWith('archive/')), 'archive cleanup must be pushed')
+    assert.ok(tree.includes('USER.md'))
+    assert.match(git(remote, ['show', 'main:USER.md']), /称呼：Lixx/)
+    assert.equal(git(dirB, ['status', '--porcelain']).trim(), '', 'working tree is clean after sync')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('profile.md is removed when USER.md already exists; non-empty legacy archive is left alone', async () => {
+  const tmp = makeTemp('sm-legacy-local-')
+  try {
+    const dir = path.join(tmp, 'shared-memory')
+    const core = new SharedMemoryCore(
+      { repository: '', memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    await core.bootstrap()
+    fs.writeFileSync(path.join(dir, 'USER.md'), '用户是 Lixx。', 'utf8')
+    fs.writeFileSync(path.join(dir, 'profile.md'), '旧画像', 'utf8')
+    fs.mkdirSync(path.join(dir, 'archive'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'archive', 'old-memory.md'), '旧的归档记忆', 'utf8')
+    await core.bootstrap()
+
+    assert.equal(fs.existsSync(path.join(dir, 'profile.md')), false)
+    assert.equal(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), '用户是 Lixx。')
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', 'old-memory.md'), 'utf8'), '旧的归档记忆')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

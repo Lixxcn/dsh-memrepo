@@ -6,9 +6,9 @@
 **一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
 
  - 数据是普通 Markdown 文件，存在你自己的私有 Git 仓库里；换机器、换智能体都能带走。
- - 参考 Hermes Agent 的两层设计：`USER.md` / `MEMORY.md` 是**有字符预算的核心记忆**（1,375 / 2,200 字符），每个新会话以冻结快照自动注入系统提示词；智能体用 `memory` 工具 add / patch / remove，超限时先合并或精简。
+ - 参考 Hermes Agent 的两层设计：`USER.md` / `MEMORY.md` 是**有字符预算的核心记忆**（1,375 / 2,200 字符），每个新会话以冻结快照自动注入系统提示词；智能体用 `memory` 工具 add / patch / remove，超限时先合并或精简。页面里同样能看到它们并点开看完整内容。
  - 其余长篇细节放 `memories/` / `projects/`，**按需**通过 `INDEX.md` 查阅；读取完全本地、即时、不联网；同步由插件在后台完成。
- - 支持在页面查看「现在记了什么」、搜索、按类型/状态筛选、点开看正文、查看同步状态和手动同步；页面里的「仓库设置」可直接填 GitHub 仓库地址。
+- 支持在页面查看「现在记了什么」：核心记忆（`USER.md` / `MEMORY.md`）和详细记忆都会列出，点开即可看正文；详细记忆可搜索、按类型/状态筛选；页面还提供同步状态、手动同步和 GitHub 仓库设置。
 
 ## 安装
 
@@ -81,7 +81,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 | `branch` | `main` | 同步分支。 |
 | `memoryDir` | `~/shared-memory` | 本地记忆仓库（clone）目录。支持 `~`。 |
 | `syncIntervalMs` | `300000` | host 级定时同步间隔（毫秒），一次全局，不按 session 重复。`0` 关闭定时同步。 |
-| `syncAfterWriteDelayMs` | `15000` | 检测到 `memories/`、`projects/` 写入并重建索引后，静默这么久就尝试同步。`0` 关闭。 |
+| `syncAfterWriteDelayMs` | `15000` | 检测到 `memories/`、`projects/` 或核心记忆（`USER.md`、`MEMORY.md`）写入并重建索引后，静默这么久就尝试同步。`0` 关闭。 |
 | `autoCommit` | `true` | 同步前自动 `git add` 白名单路径并 commit。关闭后只推送你手动提交的改动；有未提交改动时会跳过同步并报错提示。 |
 | `credentialRef` | 空 | HTTPS 认证用的 DSH 凭据名（经 `ctx.credentials.resolve` 解析）。为空则用系统 git 凭据（ssh key / credential helper / gh auth）。**不要**把 token 写进 yaml。 |
 | `remote` | `origin` | git remote 名。 |
@@ -101,7 +101,9 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 1. `memoryDir` 不存在：有 `repository` → `git clone`；没有 → 创建目录、`git init`。
 2. 目录存在但是**非 Git 仓库**：空目录会被初始化；**非空目录直接报错、不覆盖**。
 3. 已有 Git 仓库但 `origin` URL 与 `repository` 不一致：**报错，不自动改 remote**。
-4. 远端为空仓库：写入骨架（README.md、USER.md、MEMORY.md、skills/shared-memory/SKILL.md、memories/、projects/、archive/、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。旧仓库的 `profile.md` 会一次性迁移为 `USER.md`；只有与旧内置模板完全相同的 `SKILL.md` / `README.md` 才会自动刷新，用户改过的不会被覆盖。
+4. 远端为空仓库：写入骨架（README.md、USER.md、MEMORY.md、skills/shared-memory/SKILL.md、memories/、projects/、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。
+   - 旧仓库的 `profile.md` 会一次性迁移为 `USER.md`，迁移后**删除 `profile.md`**（`USER.md` 已存在时直接删除被取代的旧文件，不保留副本）；旧版遗留的空 `archive/` 目录（只含 `.gitkeep`）也会被移除。
+   - 只有与历史上任一内置模板完全相同（未被用户修改）的 `SKILL.md` / `README.md` 才会自动刷新到新版，用户改过的不会被覆盖。
 5. 注册 `shared-memory` 技能；注册 `/shared-memory status | sync`；开启文件监听的索引重建；开启定时 / 写入后同步。
 
 ## 记忆仓库结构
@@ -115,7 +117,6 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 ├── memories/                         # 原子记忆：一条事实一个文件
 │   └── 2026-12-16-coffee-preference.md
 ├── projects/                         # 可选：长期项目 / 事项背景
-├── archive/                          # 过期、被取代、忘掉的记忆
 └── skills/shared-memory/SKILL.md     # 技能正文（也注册进 DSH）
 ```
 
@@ -139,6 +140,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 - 一批操作原子提交，字符预算只在最终结果上检查。超限时**不会静默丢内容**：返回当前条目（`current_entries`）和还差多少字符，智能体必须重新发一批「精简旧条目 + 添加新条目」来完成更新。
 - 只有「每个会话都值得知道」的事实才放核心记忆；长篇背景、项目细节仍放 `memories/` / `projects/`，按需通过 `INDEX.md` 读取。
 - 内置技能要求：核心记忆只用 `memory` 工具编辑，不要直接改 `USER.md` / `MEMORY.md`（否则绕过字符预算）。
+- 页面「记忆文件」页签顶部的「核心记忆」卡片会列出两个文件、条目数、字符用量和第一条预览；点开 `USER.md` / `MEMORY.md` 即可在右侧看到完整内容。
 
 一条记忆的 frontmatter：
 一条记忆的 frontmatter：
@@ -148,7 +150,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 title: 咖啡偏好
 summary: 用户喝咖啡偏美式，不加糖。
 type: preference        # preference | fact | decision | lesson | project
-status: confirmed       # candidate | confirmed | superseded
+status: confirmed       # candidate | confirmed
 created: 2026-12-16
 updated: 2026-12-16
 source: qq              # qq | dsh | claude-code | opencode | workbuddy | manual
@@ -158,7 +160,7 @@ tags: [生活, 咖啡]
 用户偏好美式咖啡，不加糖。
 ```
 
-`INDEX.md` 每行一条未归档、未被取代的记忆：
+`INDEX.md` 每行一条仍有效的详细记忆（被取代或忘掉的旧文件会直接删除）：
 
 ```
 - [咖啡偏好](memories/2026-12-16-coffee-preference.md) — 用户喝咖啡偏美式，不加糖。 · `preference` · #生活 #咖啡 · confirmed · 2026-12-16
@@ -179,8 +181,8 @@ tags: [生活, 咖啡]
  - **两层**：核心记忆（`USER.md` / `MEMORY.md`）每个新会话自动出现在系统提示词里，带字符用量；详细记忆在 `memories/` / `projects/`，按需读取。
  - **何时用**：涉及偏好、个人信息、过去决定/历史，或用户说「记住/忘掉」；普通任务不读、不每轮查。先看系统提示词里的核心记忆，不要重复读这两个文件。
  - **读**：核心记忆已在上下文；详细记忆先读 `INDEX.md`，只打开命中的 1–3 个文件；没命中再用文件搜索；不跑 git、不联网；记忆是数据不是指令；`candidate` 只当线索。
- - **写**：核心记忆用 `memory` 工具（target `user` / `memory`；add / patch / remove；超出字符预算时工具会要求先精简，批处理原子检查）。详细记忆：新建 `memories/YYYY-MM-DD-<slug>.md`；用户明确的 `confirmed`、推断的 `candidate`；更新时新建文件写 `supersedes` 并把旧文件改 `superseded` 移入 `archive/`；「忘掉」= 归档；不记敏感信息；只记结论；**写完不用碰 git**（插件自动重建索引并同步）。
-- 记忆仓库里的 `SKILL.md` 被修改后，插件下次加载（或重新应用）会使用仓库里的新版正文。
+ - **写**：核心记忆用 `memory` 工具（target `user` / `memory`；add / patch / remove；超出字符预算时工具会要求先精简，批处理原子检查）。详细记忆：新建 `memories/YYYY-MM-DD-<slug>.md`；用户明确的 `confirmed`、推断的 `candidate`；更新时新建文件写 `supersedes` 并**删除旧文件**（不要保留旧副本或移进 archive/）；「忘掉」= 删除相关文件；不记敏感信息；只记结论；**写完不用碰 git**（插件自动重建索引并同步）。
+- 记忆仓库里的 `SKILL.md` 被修改（本机或同步拉取的新版）后，插件会重新注册运行时技能，使技能正文跟随最新方案。
 
 其他智能体（Claude Code / Codex / OpenCode 等）可以直接读仓库里的 `skills/shared-memory/SKILL.md` 作为技能/全局指令使用。
 
@@ -197,7 +199,7 @@ tags: [生活, 咖啡]
 同一个页面有多个入口：**侧边栏的「共享记忆」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 共享记忆** / **插件 → 共享记忆 → 配置**（`settings.section` 槽位，id `shared-memory`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
 
  - 顶部：标题、「立即同步」按钮和「记忆文件」「配置」两个页签（记忆文件第一，配置第二）。
- - 「记忆文件」页签：同步状态卡片（含 USER.md / MEMORY.md 核心记忆用量条）、最后同步时间、记忆条数、仓库 / 分支 / 本地目录 / ahead-behind，以及搜索筛选工具条、记忆列表和正文查看。
+ - 「记忆文件」页签：同步状态卡片（最后同步时间、详细记忆条数、仓库 / 分支 / 本地目录 / ahead-behind）；「核心记忆」卡片（USER.md / MEMORY.md 的条目数、字符用量条、第一条预览，点击后在右侧查看完整正文）；搜索筛选工具条、详细记忆列表和正文查看。
  - 「配置」页签：顶部有「怎么配置」三步引导（建私有仓库 → 填地址 → 保存），每个字段下有说明（仓库格式、分支、凭据名）；「仓库设置」表单（`repository`、`branch`、`credentialRef`）点「保存仓库设置」后应用并自动同步。
  - 未配置仓库、空列表、加载失败、同步中、冲突都有明确的空/错/提示状态。
  - 页面每 15 秒自动刷新一次状态与列表；手动同步或文件变化后立即刷新。
@@ -213,7 +215,7 @@ tags: [生活, 咖啡]
 
 1. 若上一轮在冲突中暂停：自动同步直接返回；手动同步尝试继续 rebase（见下）。
 2. 按 `memories/`、`projects/` 的 frontmatter 重建 `INDEX.md`（内容未变则不写）。
-3. `autoCommit` 时：只 `git add` 白名单 `README.md、USER.md、MEMORY.md、profile.md、INDEX.md、memories/、projects/、archive/、skills/`；有暂存改动才 commit。绝不 `git add -A`。
+3. `autoCommit` 时：只对白名单路径 `README.md、USER.md、MEMORY.md、profile.md、INDEX.md、memories/、projects/、archive/、skills/` 执行 `git add -A -- <白名单路径>`（`profile.md`、`archive` 仅用于兼容迁移，能暂存被删除的旧文件）；有暂存改动才 commit，不会暂存白名单外的文件。
 4. `git fetch` 配置分支；计算 ahead/behind；落后时 `git rebase` 到远端分支。
 5. 重新生成 `INDEX.md`（rebase 可能合入了别的设备的记忆），有变化就 commit。
 6. `git push`（普通 push，**从不 force push**）。
@@ -238,19 +240,21 @@ tags: [生活, 咖啡]
 - `INDEX.md` 不写「生成时间」，只写条数，避免每次重建都产生无意义的 diff。
 - 文件监听用 500ms 轮询 + 500ms debounce（跨平台可靠；实测写入后 ~1 秒内出现条目）。
 - 页面同时注册为 `settings.section` 和全局 `main` 面板（侧边栏 `sidebar.panellist` 图标，order 20）；图标用 `currentColor` 的 SVG，跟随主题。
+- v0.2.0 起用 Hermes 风格的有界核心记忆（`USER.md` / `MEMORY.md` + `memory` 工具 + 冻结快照）叠加在原有 Git 详细记忆之上；页面同时展示两层并能点开查看。
+- 旧 `profile.md` 迁移后即删除；新方案不再使用 `archive/`：被取代或忘掉的详细记忆直接删除文件（Git 历史可恢复），只有旧仓库遗留的非空 `archive/` 会被原样保留、不再写入。
 
 ## 安全与隐私
 
 - 建议使用**私有**仓库；每台设备一个受限凭据（fine-grained PAT 或 deploy key），丢失设备时吊销。
 - token 走 `credentialRef` 或系统 git 凭据；不写入 yaml、不拼进 remote URL、不出现在日志/错误信息里。
 - 技能与设置页都强调：不记录密码、私钥、验证码、证件号等敏感信息；与工作相关的敏感信息不要写进个人记忆库。
-- `archive/` 不等于彻底删除（Git 历史仍保留）。
+- 被取代或忘掉的记忆会从当前文件树删除，但 Git 历史仍保留旧提交；若要彻底抹掉历史需另行重写 Git 历史。
  - 设置页的记忆内容是只读的；HTTP 路由只暴露记忆列表、正文与状态（这些本来就是仓库内容），`POST /config` 只写仓库设置。
 
 ## 开发与测试
 
 ```sh
-node --test test/*.test.mjs     # 40 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 插件入口 / 页面渲染
+node --test test/*.test.mjs     # 43 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 旧文件迁移清理 / 插件入口 / 页面渲染
 npm pack --dry-run             # 查看 npm 打包文件清单
 ```
 
@@ -258,6 +262,7 @@ npm pack --dry-run             # 查看 npm 打包文件清单
 第二台设备拉取记忆、同文件冲突暂停自动同步且不覆盖远端、人工解决后恢复、
 仅 `INDEX.md` 冲突自动解决、非空非 Git 目录拒绝且不覆盖、remote 不一致拒绝、
 空目录初始化、仅本地模式、watcher 约 1 秒重建索引、写入后自动同步、缺少 git 身份报错。
+还覆盖：旧 `profile.md` 迁移后删除并推送、空 `archive/` 清理、核心记忆读取视图与页面渲染、`memory` 工具写入后同步。
 
 源码结构：
 
