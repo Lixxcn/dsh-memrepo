@@ -46,7 +46,7 @@ dsh plugin --profile desktop add ./dist/dsh-shared-memory-sync-0.2.0.tgz
 dsh plugin --profile desktop add dsh-shared-memory-sync
 ```
 
-> 该名称在 npm registry 上可用（检查时未被占用）。作者在发布前请先 `npm publish`。如果尚未发布，请使用方式 A 或 B。
+> 包名 `dsh-shared-memory-sync`，发布在 [npm](https://www.npmjs.com/package/dsh-shared-memory-sync)；如果 npm 上暂时没有最新版本，请使用方式 A 或 B。
 > 注意：npm 上已有一个同名相近的 `dsh-shared-memory`（由他人维护，采用另一种基于 kb.py 工具的设计），与本插件**不是同一个包**。
 
 ## 配置
