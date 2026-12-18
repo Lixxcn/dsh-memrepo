@@ -99,7 +99,7 @@ test('writeIndex drops missing folders gracefully and reports zero entries', asy
   assert.match(text, /_（暂无）_/)
 })
 
-test('scope parsing and readability: global + current env are readable, other envs are not; agent/source is irrelevant', async () => {
+test('scope parsing and readability: global + current env are readable, other envs are not; authoring agent is irrelevant', async () => {
   assert.deepEqual(parseScopes(undefined), ['global'])
   assert.deepEqual(parseScopes('global'), ['global'])
   assert.deepEqual(parseScopes('*'), ['global'])
@@ -116,9 +116,9 @@ test('scope parsing and readability: global + current env are readable, other en
   assert.equal(isScopeReadable(['env:mac-mini', 'env:tencent-cloud-tokyo'], 'tencent-cloud-tokyo'), true)
 
   const root = makeTemp()
-  writeMemory(root, 'memories/2026-12-18-global.md', { title: '全局', source: 'dsh@tencent-cloud-tokyo', scope: 'global' })
-  writeMemory(root, 'memories/2026-12-18-tokyo.md', { title: '东京专属', source: 'dsh@tencent-cloud-tokyo', scope: 'env:tencent-cloud-tokyo' })
-  writeMemory(root, 'memories/2026-12-18-mac.md', { title: 'Mac 专属', source: 'qq', scope: '[env:mac-mini]' })
+  writeMemory(root, 'memories/2026-12-18-global.md', { title: '全局', scope: 'global' })
+  writeMemory(root, 'memories/2026-12-18-tokyo.md', { title: '东京专属', scope: 'env:tencent-cloud-tokyo' })
+  writeMemory(root, 'memories/2026-12-18-mac.md', { title: 'Mac 专属', scope: '[env:mac-mini]' })
   const entries = await scanEntries(root)
   const byTitle = Object.fromEntries(entries.map((entry) => [entry.title, entry]))
   assert.deepEqual(byTitle['东京专属'].scopes, ['env:tencent-cloud-tokyo'])
@@ -134,7 +134,7 @@ test('scope parsing and readability: global + current env are readable, other en
   assert.match(text, /范围: global/)
   assert.match(text, /范围: env:tencent-cloud-tokyo/)
   assert.match(text, /范围: env:mac-mini/)
-  assert.match(text, /source 只是来源记录，不限制跨智能体读取/)
+  assert.match(text, /不按写入的智能体\/渠道过滤/)
 })
 
 test('summary falls back to title when missing', async () => {

@@ -47,7 +47,6 @@ export function writeMemory(dir, rel, options = {}) {
     updated = '2026-12-16',
     created = updated,
     tags = ['测试'],
-    source = 'test',
     scope,
     body = '这是正文。',
   } = options
@@ -62,7 +61,6 @@ export function writeMemory(dir, rel, options = {}) {
     `status: ${status}`,
     `created: ${created}`,
     `updated: ${updated}`,
-    `source: ${source}`,
     ...(scope !== undefined ? [`scope: ${scope}`] : []),
     `tags: ${tagsLine}`,
     '---',
