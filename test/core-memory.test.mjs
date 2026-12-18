@@ -6,6 +6,8 @@ import test from 'node:test'
 import {
   CORE_LIMIT_DEFAULTS,
   coreCharCount,
+  getCoreMemoryStatus,
+  getCoreMemoryView,
   parseCoreEntries,
   readCoreEntries,
   readCoreMemoryView,
@@ -155,6 +157,65 @@ test('readCoreMemoryView returns raw text, parsed entries and live usage without
     assert.equal(view.usage.limit, 1375)
     assert.equal(fs.readFileSync(path.join(dir, 'USER.md'), 'utf8'), view.raw)
     assert.throws(() => readCoreMemoryView(dir, 'other', 100), /unknown core memory target/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('environment target writes environments/<memorySource>/MEMORY.md and snapshot only includes the current environment', () => {
+  const dir = tempDir()
+  try {
+    const limits = { ...CORE_LIMIT_DEFAULTS }
+    const noSource = runCoreMemoryTool(dir, limits, {
+      target: 'environment',
+      operations: [{ action: 'add', content: '本机路径 /opt/mac-only' }],
+    })
+    assert.equal(noSource.success, false)
+    assert.match(noSource.error, /memorySource/)
+
+    const mac = runCoreMemoryTool(dir, limits, {
+      target: 'environment',
+      operations: [{ action: 'add', content: '本机路径 /opt/mac-only' }],
+    }, { memorySource: 'mac-mini' })
+    assert.equal(mac.success, true, JSON.stringify(mac))
+    assert.equal(fs.readFileSync(path.join(dir, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), '本机路径 /opt/mac-only')
+
+    const tokyo = runCoreMemoryTool(dir, limits, {
+      target: 'environment',
+      operations: [{ action: 'add', content: '东京服务器 systemd 服务 dsh-web' }],
+    }, { memorySource: 'tencent-cloud-tokyo' })
+    assert.equal(tokyo.success, true, JSON.stringify(tokyo))
+    runCoreMemoryTool(dir, limits, { target: 'memory', operations: [{ action: 'add', content: '全局约定：回答简洁。' }] })
+    runCoreMemoryTool(dir, limits, { target: 'user', operations: [{ action: 'add', content: '用户是 Lixx。' }] })
+
+    const snapMac = renderCoreMemorySnapshot({ memoryDir: dir, userCharLimit: 1375, memoryCharLimit: 2200, memorySource: 'mac-mini' })
+    assert.match(snapMac, /Current memory source \(environment\): `mac-mini`/)
+    assert.match(snapMac, /ENVIRONMENT MEMORY \(mac-mini\)/)
+    assert.match(snapMac, /本机路径 \/opt\/mac-only/)
+    assert.match(snapMac, /全局约定：回答简洁。/)
+    assert.doesNotMatch(snapMac, /东京服务器 systemd/)
+    assert.match(snapMac, /never on which agent\/author wrote it|never on which agent\/author|READ SCOPE RULES/)
+    assert.match(snapMac, /scope `env:<id>`/)
+
+    const snapNone = renderCoreMemorySnapshot({ memoryDir: dir, userCharLimit: 1375, memoryCharLimit: 2200, memorySource: '' })
+    assert.match(snapNone, /memory source \(environment\): not configured/)
+    assert.doesNotMatch(snapNone, /mac-only|东京服务器/)
+    assert.match(snapNone, /全局约定：回答简洁。/)
+
+    const status = getCoreMemoryStatus(dir, limits, 'mac-mini')
+    assert.equal(status.environment.entryCount, 1)
+    assert.equal(status.environment.chars, '本机路径 /opt/mac-only'.length)
+    const view = getCoreMemoryView(dir, limits, 'mac-mini')
+    assert.equal(view.environment.file, 'environments/mac-mini/MEMORY.md')
+    assert.deepEqual(view.environment.entries, ['本机路径 /opt/mac-only'])
+    assert.equal(getCoreMemoryView(dir, limits, '').environment, undefined)
+
+    const patched = runCoreMemoryTool(dir, limits, {
+      target: 'environment',
+      operations: [{ action: 'patch', old_text: '/opt/mac-only', content: '/opt/mac' }],
+    }, { memorySource: 'mac-mini' })
+    assert.equal(patched.success, true, JSON.stringify(patched))
+    assert.equal(fs.readFileSync(path.join(dir, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), '本机路径 /opt/mac')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

@@ -583,3 +583,34 @@ test('local-only repos with real core or detailed memory are not reset to remote
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('environment-specific core memory files are committed and synced across devices', async () => {
+  const { tmp, remote, dirA, dirB, coreA, coreB } = setup()
+  try {
+    await coreA.bootstrap()
+    await coreB.bootstrap()
+    const envDir = path.join(dirA, 'environments', 'mac-mini')
+    fs.mkdirSync(envDir, { recursive: true })
+    fs.writeFileSync(path.join(envDir, 'MEMORY.md'), '本机专属路径 /opt/mac', 'utf8')
+    const pushed = await coreA.sync({ manual: true })
+    assert.equal(pushed.state, 'ok', JSON.stringify(pushed))
+
+    const pulled = await coreB.sync({ manual: true })
+    assert.equal(pulled.state, 'ok', JSON.stringify(pulled))
+    assert.equal(git(remote, ['show', 'main:environments/mac-mini/MEMORY.md']), '本机专属路径 /opt/mac')
+    assert.equal(fs.readFileSync(path.join(dirB, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), '本机专属路径 /opt/mac')
+
+    const macCore = new SharedMemoryCore(
+      { repository: remote, memoryDir: dirB, stateDir: path.join(tmp, 'state-mac'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0, memorySource: 'mac-mini' },
+      { logger: silentLogger() },
+    )
+    await macCore.bootstrap()
+    assert.equal(macCore.getStatus().memorySource, 'mac-mini')
+    assert.match(macCore.renderCoreMemorySnapshot(), /ENVIRONMENT MEMORY \(mac-mini\)[\s\S]*本机专属路径 \/opt\/mac/)
+    assert.equal(macCore.getStatus().coreMemory.environment.entryCount, 1)
+  } finally {
+    coreA.stop()
+    coreB.stop()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})

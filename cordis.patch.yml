@@ -28,3 +28,4 @@
         remote: origin
         stateDir: ~/.dsh/shared-memory-sync
         gitTimeoutMs: 60000
+        memorySource: ''

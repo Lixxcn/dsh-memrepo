@@ -48,6 +48,7 @@ export function writeMemory(dir, rel, options = {}) {
     created = updated,
     tags = ['测试'],
     source = 'test',
+    scope,
     body = '这是正文。',
   } = options
   const absolute = path.join(dir, ...rel.split('/'))
@@ -62,6 +63,7 @@ export function writeMemory(dir, rel, options = {}) {
     `created: ${created}`,
     `updated: ${updated}`,
     `source: ${source}`,
+    ...(scope !== undefined ? [`scope: ${scope}`] : []),
     `tags: ${tagsLine}`,
     '---',
     '',

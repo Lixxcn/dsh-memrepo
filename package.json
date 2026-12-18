@@ -1,6 +1,6 @@
 {
   "name": "dsh-shared-memory-sync",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 shared-memory 技能，并提供只读记忆查看页。",
   "license": "MIT",
   "type": "module",

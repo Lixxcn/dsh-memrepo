@@ -251,7 +251,10 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     const paths = fake.routes.map((route) => route.path).sort()
     assert.deepEqual(paths, [
       '/__dsh-shared-memory/api/config',
+      '/__dsh-shared-memory/api/core',
       '/__dsh-shared-memory/api/entry',
+      '/__dsh-shared-memory/api/entry/delete',
+      '/__dsh-shared-memory/api/entry/save',
       '/__dsh-shared-memory/api/list',
       '/__dsh-shared-memory/api/status',
       '/__dsh-shared-memory/api/sync',
@@ -351,6 +354,138 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     }])
     const invalidConfig = await callRoute(configRoute, { method: 'POST', body: { repository: 5 } })
     assert.equal(invalidConfig.status, 400)
+  } finally {
+    fake.dispose()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('memorySource + environment core view + edit/delete APIs (detailed save/delete, core patch/remove)', async () => {
+  const tmp = makeTemp('sm-edit-')
+  const memoryDir = path.join(tmp, 'shared-memory')
+  const stateDir = path.join(tmp, 'state')
+  const fake = makeFakeCtx()
+  try {
+    apply(fake.ctx, {
+      repository: '',
+      branch: 'main',
+      memoryDir,
+      stateDir,
+      syncIntervalMs: 0,
+      syncAfterWriteDelayMs: 0,
+      memorySource: 'mac-mini',
+    })
+    await waitFor(() => fs.existsSync(path.join(memoryDir, 'INDEX.md')), 4000)
+
+    const listRoute = fake.routes.find((route) => route.path.endsWith('/list'))
+    const entryRoute = fake.routes.find((route) => route.path.endsWith('/entry'))
+    const saveRoute = fake.routes.find((route) => route.path.endsWith('/entry/save'))
+    const deleteRoute = fake.routes.find((route) => route.path.endsWith('/entry/delete'))
+    const coreRoute = fake.routes.find((route) => route.path.endsWith('/api/core'))
+    const configRoute = fake.routes.find((route) => route.path.endsWith('/config'))
+
+    const memoryTool = fake.tools[0]
+    const envAdded = await memoryTool.execute({
+      target: 'environment',
+      operations: [{ action: 'add', content: '本机专属路径 /opt/mac' }],
+    }, {})
+    assert.equal(envAdded.success, true, JSON.stringify(envAdded))
+    assert.equal(fs.readFileSync(path.join(memoryDir, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), '本机专属路径 /opt/mac')
+
+    let list = await callRoute(listRoute)
+    let listBody = JSON.parse(list.body)
+    assert.equal(listBody.status.memorySource, 'mac-mini')
+    assert.equal(listBody.core.environment.file, 'environments/mac-mini/MEMORY.md')
+    assert.deepEqual(listBody.core.environment.entries, ['本机专属路径 /opt/mac'])
+    assert.equal(listBody.status.coreMemory.environment.entryCount, 1)
+
+    // Core entry edit and delete via the confirmed UI route.
+    let coreResp = await callRoute(coreRoute, {
+      method: 'POST',
+      body: { target: 'environment', action: 'patch', old_text: '/opt/mac', content: '/opt/macmini' },
+    })
+    assert.equal(coreResp.status, 200, coreResp.body)
+    assert.match(fs.readFileSync(path.join(memoryDir, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), /\/opt\/macmini/)
+    const overBudget = await callRoute(coreRoute, {
+      method: 'POST',
+      body: { target: 'environment', action: 'patch', old_text: '/opt/macmini', content: 'x'.repeat(3000) },
+    })
+    assert.equal(overBudget.status, 400)
+    assert.match(JSON.parse(overBudget.body).error, /over the limit/)
+    coreResp = await callRoute(coreRoute, {
+      method: 'POST',
+      body: { target: 'environment', action: 'remove', old_text: '/opt/macmini' },
+    })
+    assert.equal(coreResp.status, 200, coreResp.body)
+    assert.equal(fs.readFileSync(path.join(memoryDir, 'environments', 'mac-mini', 'MEMORY.md'), 'utf8'), '')
+
+    // Detailed memory edit (full raw markdown) with stale-write protection.
+    writeMemory(memoryDir, 'memories/2026-12-18-edit-me.md', { title: '编辑测试', body: '旧正文。' })
+    const loaded = JSON.parse((await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=' + encodeURIComponent('memories/2026-12-18-edit-me.md') })).body)
+    assert.equal(loaded.ok, true)
+    const newRaw = loaded.raw.replace('title: 编辑测试', 'title: 编辑后的标题').replace('旧正文。', '新正文。')
+    const saved = await callRoute(saveRoute, {
+      method: 'POST',
+      body: { path: loaded.path, raw: newRaw, expectedRaw: loaded.raw },
+    })
+    assert.equal(saved.status, 200, saved.body)
+    const savedBody = JSON.parse(saved.body)
+    assert.equal(savedBody.entry.title, '编辑后的标题')
+    assert.match(savedBody.body, /新正文。/)
+    assert.match(fs.readFileSync(path.join(memoryDir, 'INDEX.md'), 'utf8'), /编辑后的标题/)
+
+    const staleSave = await callRoute(saveRoute, {
+      method: 'POST',
+      body: { path: loaded.path, raw: 'x', expectedRaw: 'stale raw' },
+    })
+    assert.equal(staleSave.status, 409, staleSave.body)
+    const badSave = await callRoute(saveRoute, {
+      method: 'POST',
+      body: { path: 'README.md', raw: 'x' },
+    })
+    assert.equal(badSave.status, 400)
+
+    const staleDelete = await callRoute(deleteRoute, {
+      method: 'POST',
+      body: { path: loaded.path, expectedRaw: 'stale raw' },
+    })
+    assert.equal(staleDelete.status, 409)
+    const deleted = await callRoute(deleteRoute, {
+      method: 'POST',
+      body: { path: loaded.path, expectedRaw: newRaw },
+    })
+    assert.equal(deleted.status, 200, deleted.body)
+    assert.equal(fs.existsSync(path.join(memoryDir, 'memories', '2026-12-18-edit-me.md')), false)
+    list = await callRoute(listRoute)
+    listBody = JSON.parse(list.body)
+    assert.equal(listBody.entries.length, 0)
+
+    // Config saving now carries memorySource too.
+    const configEdits = []
+    const configEntry = { options: { id: 'shared-memory', config: { repository: '', branch: 'main', credentialRef: '' } } }
+    const originalGet = fake.ctx.get
+    fake.ctx.fiber = { entry: configEntry }
+    fake.ctx.get = (serviceName) => {
+      if (serviceName !== 'configEditor') return originalGet(serviceName)
+      return {
+        entries: () => [configEntry],
+        async edit(target, change) {
+          target.options.config = change(structuredClone(target.options.config), {})
+          configEdits.push(target.options.config)
+        },
+      }
+    }
+    const configResp = await callRoute(configRoute, {
+      method: 'POST',
+      body: { repository: 'Lixxcn/shared-memory', branch: 'main', credentialRef: '', memorySource: 'mac-mini' },
+    })
+    assert.equal(configResp.status, 200, configResp.body)
+    assert.equal(configEdits[0].memorySource, 'mac-mini')
+    const badSource = await callRoute(configRoute, {
+      method: 'POST',
+      body: { repository: '', branch: 'main', credentialRef: '', memorySource: '../bad' },
+    })
+    assert.equal(badSource.status, 400)
   } finally {
     fake.dispose()
     fs.rmSync(tmp, { recursive: true, force: true })

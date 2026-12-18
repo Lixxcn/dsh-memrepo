@@ -14,9 +14,11 @@ const baseStatus = {
   conflictPaused: false,
   conflictFiles: [],
   error: null,
+  memorySource: 'mac-mini',
   coreMemory: {
     user: { chars: 65, limit: 1375, entryCount: 1, percent: 4 },
     memory: { chars: 0, limit: 2200, entryCount: 0, percent: 0 },
+    environment: { chars: 12, limit: 2200, entryCount: 2, percent: 0 },
   },
 }
 
@@ -27,6 +29,8 @@ test('formatSharedMemoryStatus reports the essential fields', () => {
   assert.match(text, /本地目录：\/Users\/x\/shared-memory/)
   assert.match(text, /详细记忆条数：3/)
   assert.match(text, /核心记忆：USER\.md 65\/1375 字符（1 条）· MEMORY\.md 0\/2200 字符（0 条）/)
+  assert.match(text, /记忆来源（环境）：mac-mini/)
+  assert.match(text, /环境记忆（mac-mini）：12\/2200 字符（2 条）/)
   assert.match(text, /最后同步：/)
 })
 

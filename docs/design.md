@@ -8,6 +8,11 @@
 > 替代原 `profile.md`（迁移后删除旧文件）；详细记忆仍在 `memories/` / `projects/`。新方案不再使用 `archive/`：
 > 被取代或用户要求忘掉的详细记忆直接删除文件（Git 历史仍保留），不保留旧副本。设置页同时展示核心记忆与详细记忆，
 > 均可点开查看正文。实时行为以 `README.md`、仓库内 `SKILL.md` 和源码为准。
+>
+> **v0.3.0 实现修订**：新增环境作用域——配置 `memorySource` 标识当前环境；核心记忆分为全局
+> `USER.md` / `MEMORY.md` 与环境专属 `environments/<环境>/MEMORY.md`；详细记忆以 frontmatter `scope` 区分
+> `global` 与 `env:<id>`，读取只看 scope，不按智能体/来源过滤；设置页新增记忆来源配置，并支持在二次确认后
+> 编辑/删除核心条目与详细记忆（带并发写入保护）。下文同类内容如与本节冲突，以 README、SKILL 和源码为准。
 
 ## 1. 背景与目标
 

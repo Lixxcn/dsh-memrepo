@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 — 2026-12-18
+
+### 环境作用域（记忆来源）与跨智能体读取
+
+- 新增配置 `memorySource`（设置页「记忆来源（当前环境）」）：给当前机器/部署一个环境标识（如 `mac-mini`、`tencent-cloud-tokyo`），校验为字母/数字/点/下划线/连字符（1–64 字符）。
+- 核心记忆分层：`USER.md`、`MEMORY.md` 为**全局**核心记忆；新增 `environments/<memorySource>/MEMORY.md` 为**当前环境专属**核心记忆，只注入配置了相同 `memorySource` 的环境。`memory` 工具新增 `target: "environment"`（add / patch / remove，同样受字符预算约束）；快照标题与 `memory` 工具说明会显式告知当前环境、可读取的 scope 以及写入规则。
+- 详细记忆新增 frontmatter `scope`：`global`（缺省兼容）或 `env:<id>` / `[env:<A>, env:<B>]`；`INDEX.md` 每行显示 `范围: ...` 并说明读取规则。`source` 仅作为产生来源，**不限制跨智能体读取**：其他智能体写入的 global 或包含当前环境的记忆都可读取。
+- 技能正文、系统提示词与仓库 README 同步更新：明确当前环境、只读 global + 当前环境 scope；环境特有事实（主机、路径、服务、本机工具）必须写入 `environment` target 或 `scope: [env:<当前环境>]` 的详细记忆，不能写进全局 `USER.md` / `MEMORY.md`；未配置记忆来源时只读取全局记忆。
+- 同步白名单与文件监听纳入 `environments/`，环境记忆文件随 Git 同步到所有设备（仅当前环境会读取）。
+- 当前 Mac 环境配置为 `mac-mini`；原东京服务器的 6 条环境相关详细记忆标注 `scope: env:tencent-cloud-tokyo`，4 条跨环境记忆标注 `global`；原全局 `MEMORY.md` 的 5 条服务器环境笔记迁移到 `environments/tencent-cloud-tokyo/MEMORY.md`，全局 `MEMORY.md` 清空。东京环境需在插件配置里把记忆来源设为 `tencent-cloud-tokyo`。
+
+### 记忆编辑与删除（用户二次确认）
+
+- 设置页「记忆文件」页签支持编辑与删除记忆：
+  - 详细记忆：点开正文后可编辑完整 Markdown 并保存，或删除整个记忆文件；保存时校验文件未被其他设备/操作改动（`expectedRaw` 不匹配返回 409 阻止覆盖）。
+  - 核心记忆：可按条目编辑或删除（`USER.md` / `MEMORY.md` / 当前环境的 `environments/<env>/MEMORY.md`），复用 `memory` 工具的预算检查与原子写入。
+  - 所有编辑和删除都要经过二次确认弹窗（编辑先打开编辑框，点保存后再确认；删除点击后弹出确认框）。
+- 新增同源 API：`POST /api/core`、`POST /api/entry/save`、`POST /api/entry/delete`；仍走 DSH Connection 准入校验；`POST /api/config` 支持保存 `memorySource`。
+- 首页状态卡片/命令 `/shared-memory status` 显示当前记忆来源；有记忆来源时核心记忆卡片增加「环境记忆」卡片。
+- 补充环境作用域、索引 scope、编辑删除、环境文件同步测试（共 51 项）。
+
 ## 0.2.1 — 2026-12-18
 
 - 认证失败时在状态/错误信息中追加可操作提示：HTTPS 凭据缺失时建议把 remote 改为 SSH、把 `repository` 直接写成 SSH 地址（如 `git@github.com:owner/repo.git`）、配置 DSH 凭据里的 PAT 凭据名，或使用 `gh auth login`；SSH `publickey` 失败时提示检查 SSH key 授权。
