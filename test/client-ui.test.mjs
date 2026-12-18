@@ -91,6 +91,8 @@ test('client module registers a settings.section with localized dictionaries', a
   assert.match(html, /在 GitHub 新建一个私有仓库/)
   assert.match(html, /通常留空，使用系统 git 凭据/)
   assert.match(html, /owner\/repo/)
+  assert.match(html, /git@github\.com:Lixxcn\/shared-memory\.git/)
+  assert.match(html, /SSH 地址不需要填这里/)
   assert.match(html, /还没有记忆/)
   assert.match(html, /选择一条记忆查看正文/)
   // Core memory is visible on the same page as a clickable card, not just a usage bar.

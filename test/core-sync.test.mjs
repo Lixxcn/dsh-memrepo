@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { SharedMemoryCore } from '../lib/core.js'
+import { authFailureHint, SharedMemoryCore } from '../lib/core.js'
 import { initBareRemote, initGitEnv, git, makeTemp, silentLogger, sleep, waitFor, writeMemory } from './helpers.mjs'
 
 initGitEnv()
@@ -481,6 +481,105 @@ test('onSynced receives the final status and lastCommit follows the latest succe
     assert.equal(core.getStatus().lastCommit, synced.lastCommit)
   } finally {
     core.stop()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('auth failures include actionable HTTPS and SSH guidance', () => {
+  const httpsMessage = "git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main 失败：fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+  const httpsHint = authFailureHint(httpsMessage)
+  assert.match(httpsHint, /git@github\.com:<owner>\/<repo>\.git/)
+  assert.match(httpsHint, /git remote set-url origin/)
+  assert.match(httpsHint, /凭据名称/)
+  assert.match(httpsHint, /gh auth login/)
+  assert.equal(authFailureHint('fatal: unable to access: Could not resolve host'), '')
+
+  const sshHint = authFailureHint('git@github.com: Permission denied (publickey). fatal: Could not read from remote repository.')
+  assert.match(sshHint, /SSH key/)
+  assert.match(sshHint, /ssh -T git@github\.com/)
+
+  const tmp = makeTemp('sm-hint-')
+  try {
+    const core = new SharedMemoryCore(
+      { repository: '', memoryDir: path.join(tmp, 'shared-memory'), stateDir: path.join(tmp, 'state') },
+      { logger: silentLogger() },
+    )
+    assert.match(core._describeError(new Error(httpsMessage)), /提示：GitHub HTTPS 认证失败[\s\S]*SSH/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a local-only skeleton repo adopts existing remote history instead of conflicting', async () => {
+  const { tmp, remote, dirA, dirB, coreA } = setup()
+  try {
+    await coreA.bootstrap()
+    writeMemory(dirA, 'memories/2026-12-17-remote-only.md', {
+      title: '远端已有的记忆',
+      summary: '在另一台设备上写入。',
+      type: 'fact',
+    })
+    const pushed = await coreA.sync({ manual: true })
+    assert.equal(pushed.state, 'ok', JSON.stringify(pushed))
+
+    // This machine was previously local-only: plugin initialised a git repo
+    // with the empty skeleton, but never fetched the existing remote history.
+    const local = new SharedMemoryCore(
+      { repository: '', memoryDir: dirB, stateDir: path.join(tmp, 'state-local'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    await local.bootstrap()
+    assert.equal(fs.existsSync(path.join(dirB, '.git')), true)
+    assert.equal(fs.existsSync(path.join(dirB, 'USER.md')), true)
+
+    const configured = new SharedMemoryCore(
+      { repository: remote, memoryDir: dirB, stateDir: path.join(tmp, 'state-b'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await configured.bootstrap()
+    assert.equal(status.state, 'ok', JSON.stringify(status))
+    assert.equal(status.conflictPaused, false)
+    assert.ok(fs.existsSync(path.join(dirB, 'memories', '2026-12-17-remote-only.md')))
+    assert.equal(
+      git(dirB, ['merge-base', 'HEAD', 'refs/remotes/origin/main']).trim(),
+      git(dirB, ['rev-parse', 'refs/remotes/origin/main']).trim(),
+      'local main must be based on the existing remote history',
+    )
+    assert.equal(git(dirB, ['status', '--porcelain']).trim(), '')
+  } finally {
+    coreA.stop()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('local-only repos with real core or detailed memory are not reset to remote', async () => {
+  const { tmp, remote, dirA, dirB, coreA } = setup()
+  try {
+    await coreA.bootstrap()
+    writeMemory(dirA, 'memories/2026-12-17-remote.md', { title: '远端记忆' })
+    await coreA.sync({ manual: true })
+
+    const local = new SharedMemoryCore(
+      { repository: '', memoryDir: dirB, stateDir: path.join(tmp, 'state-local'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    await local.bootstrap()
+    const added = local.runMemoryTool({
+      target: 'user',
+      operations: [{ action: 'add', content: '本地设备上写下的重要记忆。' }],
+    })
+    assert.equal(added.success, true, JSON.stringify(added))
+
+    const configured = new SharedMemoryCore(
+      { repository: remote, memoryDir: dirB, stateDir: path.join(tmp, 'state-b'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await configured.bootstrap()
+    assert.equal(status.state, 'ok', JSON.stringify(status))
+    assert.match(fs.readFileSync(path.join(dirB, 'USER.md'), 'utf8'), /本地设备上写下的重要记忆/)
+    assert.ok(fs.existsSync(path.join(dirB, 'memories', '2026-12-17-remote.md')))
+  } finally {
+    coreA.stop()
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })

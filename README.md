@@ -77,13 +77,13 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| `repository` | 空 | `owner/repo` 简写会变成 `https://github.com/owner/repo.git`；也接受完整 HTTPS/SSH URL 或本地路径。留空时只初始化本地记忆仓库、不 clone / 不推送。建议私有仓库。 |
+| `repository` | 空 | `owner/repo` 简写会变成 `https://github.com/owner/repo.git`（走 HTTPS，需要 HTTPS 凭据）；**只配置了 SSH key 的机器请直接填 SSH 地址**，例如 `git@github.com:owner/repo.git`。也接受完整 HTTPS URL 或本地路径。留空时只初始化本地记忆仓库、不 clone / 不推送。建议私有仓库。 |
 | `branch` | `main` | 同步分支。 |
 | `memoryDir` | `~/shared-memory` | 本地记忆仓库（clone）目录。支持 `~`。 |
 | `syncIntervalMs` | `300000` | host 级定时同步间隔（毫秒），一次全局，不按 session 重复。`0` 关闭定时同步。 |
 | `syncAfterWriteDelayMs` | `15000` | 检测到 `memories/`、`projects/` 或核心记忆（`USER.md`、`MEMORY.md`）写入并重建索引后，静默这么久就尝试同步。`0` 关闭。 |
 | `autoCommit` | `true` | 同步前自动 `git add` 白名单路径并 commit。关闭后只推送你手动提交的改动；有未提交改动时会跳过同步并报错提示。 |
-| `credentialRef` | 空 | HTTPS 认证用的 DSH 凭据名（经 `ctx.credentials.resolve` 解析）。为空则用系统 git 凭据（ssh key / credential helper / gh auth）。**不要**把 token 写进 yaml。 |
+| `credentialRef` | 空 | HTTPS 认证用的 DSH 凭据名（经 `ctx.credentials.resolve` 解析）。为空则用系统 git 凭据（credential helper / gh auth；SSH 地址则用本机 SSH key，不需要填这里）。**不要**把 token 写进 yaml。 |
 | `remote` | `origin` | git remote 名。 |
 | `stateDir` | `~/.dsh/shared-memory-sync` | 同步状态（`state.json`）存放目录，位于记忆仓库之外，不会提交。 |
 | `gitTimeoutMs` | `60000` | 单条 git 命令超时（毫秒）。 |
@@ -92,9 +92,11 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 
 ### 认证
 
-- **推荐**：让系统 git 已能访问仓库（SSH key、`gh auth login` 设置的 credential helper、osxkeychain 等）。插件直接调用系统 `git`，`GIT_TERMINAL_PROMPT=0`，不交互。
-- 或者把 fine-grained PAT（只授权该仓库 Contents: Read and write）存到 DSH 凭据，配置 `credentialRef`。
+- **只用 SSH key 的机器（推荐）**：把 `repository` 直接配成 SSH 地址 `git@github.com:owner/repo.git`（或 `org/repo` 简写不适用时用完整 SSH URL）。已经有 HTTPS remote 的本地仓库也可以把 `origin` 改成 `git@github.com:owner/repo.git`；插件按规范化 URL 比较，`repository: owner/repo` 的配置无需修改。
+- **或者用系统 HTTPS 凭据**：`gh auth login` 设置的 credential helper、osxkeychain 等。插件直接调用系统 `git`，`GIT_TERMINAL_PROMPT=0`，不交互。
+- **或者用 PAT**：把 fine-grained PAT（只授权该仓库 Contents: Read and write）存到 DSH 凭据，配置 `credentialRef`。
   插件通过一个读取环境变量的临时 credential helper 把 token 交给 git —— **token 不出现在 argv、remote URL 或错误日志里**。
+- 鉴权失败时，状态和错误信息会附带提示：HTTPS 报 `could not read Username ... terminal prompts disabled` 时，按上面的方式改成 SSH 地址或配置 HTTPS 凭据；SSH `Permission denied (publickey)` 时检查本机 key 是否已添加到有权限的 GitHub 账号。
 
 ## 安装后会发生什么（首次接入流程）
 
@@ -102,6 +104,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 2. 目录存在但是**非 Git 仓库**：空目录会被初始化；**非空目录直接报错、不覆盖**。
 3. 已有 Git 仓库但 `origin` URL 与 `repository` 不一致：**报错，不自动改 remote**。
 4. 远端为空仓库：写入骨架（README.md、USER.md、MEMORY.md、skills/shared-memory/SKILL.md、memories/、projects/、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。
+   - 如果本机之前只做过本地初始化，提交里只有空骨架且没有任何真实记忆/自定义模板，而远端已有历史：插件会直接对齐远端分支，不会把空骨架 rebase 到远端历史产生冲突；只要含有真实核心记忆、详细记忆或改过的模板就不会自动重置。
    - 旧仓库的 `profile.md` 会一次性迁移为 `USER.md`，迁移后**删除 `profile.md`**（`USER.md` 已存在时直接删除被取代的旧文件，不保留副本）；旧版遗留的空 `archive/` 目录（只含 `.gitkeep`）也会被移除。
    - 只有与历史上任一内置模板完全相同（未被用户修改）的 `SKILL.md` / `README.md` 才会自动刷新到新版，用户改过的不会被覆盖。
 5. 注册 `shared-memory` 技能；注册 `/shared-memory status | sync`；开启文件监听的索引重建；开启定时 / 写入后同步。
@@ -253,7 +256,7 @@ tags: [生活, 咖啡]
 ## 开发与测试
 
 ```sh
-node --test test/*.test.mjs     # 44 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 旧文件迁移清理 / 插件入口 / 页面渲染
+node --test test/*.test.mjs     # 47 个测试：frontmatter / 索引 / core-memory 预算与工具 / git 参数 / gate / 命令 / 双机同步 / 冲突 / 监听 / 旧文件迁移清理 / 鉴权提示 / 远端历史对齐 / 插件入口 / 页面渲染
 npm pack --dry-run             # 查看 npm 打包文件清单
 ```
 
@@ -262,6 +265,7 @@ npm pack --dry-run             # 查看 npm 打包文件清单
 仅 `INDEX.md` 冲突自动解决、非空非 Git 目录拒绝且不覆盖、remote 不一致拒绝、
 空目录初始化、仅本地模式、watcher 约 1 秒重建索引、写入后自动同步、缺少 git 身份报错。
 还覆盖：旧 `profile.md` 迁移后删除并推送、空 `archive/` 清理、核心记忆读取视图与页面渲染、`memory` 工具写入后同步。
+以及：HTTPS/SSH 鉴权失败提示、本地空骨架对齐远端历史、含真实记忆时不会被重置。
 
 源码结构：
 

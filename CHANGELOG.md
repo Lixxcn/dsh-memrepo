@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-18
+
+- 认证失败时在状态/错误信息中追加可操作提示：HTTPS 凭据缺失时建议把 remote 改为 SSH、把 `repository` 直接写成 SSH 地址（如 `git@github.com:owner/repo.git`）、配置 DSH 凭据里的 PAT 凭据名，或使用 `gh auth login`；SSH `publickey` 失败时提示检查 SSH key 授权。
+- 设置页仓库表单的提示与占位符补充 SSH 地址示例，并区分 SSH（走本机 key，不填凭据名）与 HTTPS（需要凭据）的配置方式。
+- 首次同步前本地只有插件生成的空骨架提交（`README.md` / `USER.md` / `MEMORY.md` / `INDEX.md` / `SKILL.md` / `.gitkeep`，核心记忆无条目、没有详细记忆、模板未被改动），而远端已有历史时，直接对齐远端分支，避免因无关初始化提交产生 rebase 冲突；含任何真实核心/详细记忆或自定义模板时不会自动重置。
+- 补充鉴权提示与远端历史对齐测试（共 47 项）。
+
 ## 0.2.0 — 2026-12-17
 
 ### Hermes 风格的有界核心记忆
