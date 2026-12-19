@@ -77,7 +77,7 @@ test('writeIndex renders the documented line format and is stable across calls',
   assert.equal(first.changed, true)
   assert.equal(first.entries.length, 2)
   const text = fs.readFileSync(`${root}/INDEX.md`, 'utf8')
-  assert.match(text, /# 共享记忆索引/)
+  assert.match(text, /# 记忆仓索引/)
   assert.match(text, /共 2 条记忆/)
   assert.match(
     text,

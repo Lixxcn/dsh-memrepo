@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — 2026-12-20
+
+- 插件展示名改为「记忆仓」（英文界面 Memory repo）：侧边栏入口、设置页、插件元数据、命令输出、文档与共享仓库 README/索引标题统一更新。
+- 插件包名保持 `dsh-memrepo`；插件配置 id（`shared-memory`）、技能名（`shared-memory`）和 `/shared-memory` 命令保持不变，避免已部署 profile 的配置失效。
+
 ## 0.4.0 — 2026-12-20
 
 - 插件更名为 **dsh-memrepo**（记忆仓库）：npm 包名、GitHub 仓库、客户端模块 id、插件入口名、默认 stateDir（`~/.dsh/dsh-memrepo`）、README 与安装示例统一更新。

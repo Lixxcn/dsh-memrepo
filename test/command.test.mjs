@@ -24,7 +24,7 @@ const baseStatus = {
 
 test('formatSharedMemoryStatus reports the essential fields', () => {
   const text = formatSharedMemoryStatus(baseStatus)
-  assert.match(text, /共享记忆：已同步/)
+  assert.match(text, /记忆仓：已同步/)
   assert.match(text, /仓库：Lixxcn\/shared-memory（分支 main）/)
   assert.match(text, /本地目录：\/Users\/x\/shared-memory/)
   assert.match(text, /详细记忆条数：3/)
@@ -76,7 +76,7 @@ test('the command handler dispatches status / sync / help / unknown', async () =
 
   const status = await handleSharedMemoryCommand(core, { rawInput: 'status' })
   assert.equal(status.kind, 'success')
-  assert.match(status.text, /共享记忆：已同步/)
+  assert.match(status.text, /记忆仓：已同步/)
   assert.equal(core.calls.length, 0)
 
   const sync = await handleSharedMemoryCommand(core, { rawInput: ' sync ' })

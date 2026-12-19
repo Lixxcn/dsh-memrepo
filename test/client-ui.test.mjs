@@ -69,8 +69,8 @@ test('client module registers a settings.section with localized dictionaries', a
 
   assert.equal(dictionaries.length, 1)
   assert.equal(dictionaries[0].ns, 'shared-memory')
-  assert.equal(dictionaries[0].dicts.zh.nav, '共享记忆')
-  assert.equal(dictionaries[0].dicts.en.nav, 'Shared memory')
+  assert.equal(dictionaries[0].dicts.zh.nav, '记忆仓')
+  assert.equal(dictionaries[0].dicts.en.nav, 'Memory repo')
   // Both baseline locale dictionaries must cover the same keys.
   assert.deepEqual(Object.keys(dictionaries[0].dicts.zh).sort(), Object.keys(dictionaries[0].dicts.en).sort())
 
@@ -79,7 +79,7 @@ test('client module registers a settings.section with localized dictionaries', a
   const { options, component } = byName('settings.section')
   assert.equal(options.id, 'shared-memory')
   assert.equal(typeof options.label, 'function')
-  assert.equal(options.label(), '共享记忆')
+  assert.equal(options.label(), '记忆仓')
 
   // Settings navigation uses the plugin's own icon instead of the shell default (gear).
   const settingsIcon = byName('settings.section.icon')
@@ -93,7 +93,7 @@ test('client module registers a settings.section with localized dictionaries', a
 
   const t = ctx.locale.bind('shared-memory')
   const html = renderToString(React.createElement(component, { t }))
-  assert.match(html, /共享记忆/)
+  assert.match(html, /记忆仓/)
   assert.match(html, /立即同步/)
   assert.match(html, /仓库设置/)
   assert.match(html, /保存仓库设置/)
@@ -140,7 +140,7 @@ test('client module registers a settings.section with localized dictionaries', a
   assert.ok(sidebar)
   assert.equal(sidebar.options.id, 'shared-memory')
   assert.equal(sidebar.options.order, 20)
-  assert.equal(sidebar.options.label(), '共享记忆')
+  assert.equal(sidebar.options.label(), '记忆仓')
   const iconHtml = renderToString(React.createElement(sidebar.component, { size: 16, active: true }))
   assert.match(iconHtml, /<svg/)
   // Must not pull a second React copy or a Harness client package into the bundle.

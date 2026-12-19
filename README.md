@@ -1,6 +1,6 @@
 # dsh-memrepo
 
- > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供「共享记忆」页面（查看 / 编辑 / 删除记忆 + 仓库配置）。
+ > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供「记忆仓」页面（查看 / 编辑 / 删除记忆 + 仓库配置）。
 
 这个插件实现了「DSH 共享记忆方案」v0.5 设计（见 [docs/design.md](docs/design.md)）的第一阶段：
 **一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
@@ -28,7 +28,7 @@ github:Lixxcn/dsh-memrepo
 ```
 
 本包直接提交了可运行的 `lib/*.js`，没有 `prepare`/`build` 脚本，Git 安装不需要 `allowBuilds` 许可。
-`plugins` 页应出现「共享记忆」插件与「共享记忆」配置页。
+`plugins` 页应出现「记忆仓」插件与「记忆仓」配置页。
 
 ### 方式 B：本地目录 / tarball
 
@@ -52,8 +52,8 @@ dsh plugin --profile desktop add dsh-memrepo
 
 ## 配置
 
-安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。
-把仓库填上即可开始跨设备同步。打开侧边栏的 **共享记忆** 图标（或 **设置 → 共享记忆** / **插件 → 共享记忆 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
+安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。插件展示名是「记忆仓」，包名是 `dsh-memrepo`；配置 id 有意保持 `shared-memory` 不变（profile 里的配置覆盖按 id 匹配，改名会让已有配置失效）。
+把仓库填上即可开始跨设备同步。打开侧边栏的 **记忆仓** 图标（或 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
  也可以手动 **编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**：
 
 ```yaml
@@ -203,9 +203,9 @@ tags: [生活, 咖啡]
 | `/shared-memory sync` | 立即同步（同时用于在解决冲突后继续 rebase）。 |
 | `/shared-memory` | 显示用法。 |
 
-## 「共享记忆」页面（侧边栏 / 设置）
+## 「记忆仓」页面（侧边栏 / 设置）
 
-同一个页面有多个入口：**侧边栏的「共享记忆」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 共享记忆** / **插件 → 共享记忆 → 配置**（`settings.section` 槽位，id `shared-memory`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
+同一个页面有多个入口：**侧边栏的「记忆仓」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**（`settings.section` 槽位，id `shared-memory`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
 
  - 顶部：标题、「立即同步」按钮和「核心记忆」「详细记忆」「配置」三个页签（核心记忆第一，详细记忆第二，配置第三）。
  - 「核心记忆」页签：核心记忆卡片（USER.md / MEMORY.md，以及配置了记忆来源时的当前「环境记忆」；显示条目数、字符用量条、第一条预览），右侧查看正文并逐条编辑/删除（均需二次确认）。

@@ -245,7 +245,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.match(fake.commands[0].description, /status \| sync/)
     const statusResult = await fake.commands[0].handler({ rawInput: 'status' })
     assert.equal(statusResult.kind, 'success')
-    assert.match(statusResult.text, /共享记忆：/)
+    assert.match(statusResult.text, /记忆仓：/)
 
     // Routes: status / list / entry / sync.
     const paths = fake.routes.map((route) => route.path).sort()
