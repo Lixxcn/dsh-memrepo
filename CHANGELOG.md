@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — 2026-12-20
+
+- 插件配置 id 从 `shared-memory` 改为 `memrepo`（插件插入项与配置编辑器回退匹配同步更新）；旧插件安装时如已部署 profile 仍写着 `- id: shared-memory`，升级后需把该行改成 `- id: memrepo`（其余 config 字段不变），否则 profile 里的仓库/记忆来源覆盖不会生效。
+- 当前 Mac 的 desktop profile 已同步迁移；东京环境升级时也要把 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里对应插件的 `- id: shared-memory` 改成 `- id: memrepo`。
+- 技能名 `shared-memory`、`/shared-memory` 命令和源码内部 UI 槽位名保持不变。
+
 ## 0.4.1 — 2026-12-20
 
 - 插件展示名改为「记忆仓」（英文界面 Memory repo）：侧边栏入口、设置页、插件元数据、命令输出、文档与共享仓库 README/索引标题统一更新。

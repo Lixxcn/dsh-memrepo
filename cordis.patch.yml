@@ -1,13 +1,13 @@
 # Bundle patch for dsh-memrepo.
 #
 # Inserts one host row (and its browser half, picked up from `dsh.client` in
-# package.json). A profile patch that overrides `id: shared-memory` REPLACES
+# package.json). A profile patch that overrides `id: memrepo` REPLACES
 # this whole `config` object, so restate every key you want to keep — defaults
 # live in the exported Config schema as well.
 #
 # Minimal override in ~/.dsh/profiles/<profile>/cordis.patch.yml:
 #
-#   - id: shared-memory
+#   - id: memrepo
 #     config:
 #       repository: Lixxcn/shared-memory   # owner/repo 或完整 URL
 #       branch: main
@@ -15,7 +15,7 @@
 # The memory repository is private; configure git credentials on every device
 # (ssh key / gh auth / credential helper / DSH credentialRef).
 - insert:
-    - id: shared-memory
+    - id: memrepo
       name: dsh-memrepo
       config:
         repository: ''

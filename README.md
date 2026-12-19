@@ -52,12 +52,12 @@ dsh plugin --profile desktop add dsh-memrepo
 
 ## 配置
 
-安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。插件展示名是「记忆仓」，包名是 `dsh-memrepo`；配置 id 有意保持 `shared-memory` 不变（profile 里的配置覆盖按 id 匹配，改名会让已有配置失效）。
+安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。插件展示名是「记忆仓」，包名是 `dsh-memrepo`；配置 id 从 0.5.0 起为 `memrepo`（旧配置请把 `- id: shared-memory` 改为 `- id: memrepo`，其余字段不变）。
 把仓库填上即可开始跨设备同步。打开侧边栏的 **记忆仓** 图标（或 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
  也可以手动 **编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**：
 
 ```yaml
-- id: shared-memory
+- id: memrepo
   config:
     repository: Lixxcn/shared-memory      # GitHub owner/repo 或完整 URL
     branch: main

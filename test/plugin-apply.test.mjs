@@ -326,7 +326,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     // POST /config saves the repository fields through DSH's config editor.
     const configEdits = []
     const configEntry = {
-      options: { id: 'shared-memory', config: { repository: '', branch: 'main', credentialRef: '' } },
+      options: { id: 'memrepo', config: { repository: '', branch: 'main', credentialRef: '' } },
     }
     const originalGet = fake.ctx.get
     fake.ctx.fiber = { entry: configEntry }
@@ -462,7 +462,7 @@ test('memorySource + environment core view + edit/delete APIs (detailed save/del
 
     // Config saving now carries memorySource too.
     const configEdits = []
-    const configEntry = { options: { id: 'shared-memory', config: { repository: '', branch: 'main', credentialRef: '' } } }
+    const configEntry = { options: { id: 'memrepo', config: { repository: '', branch: 'main', credentialRef: '' } } }
     const originalGet = fake.ctx.get
     fake.ctx.fiber = { entry: configEntry }
     fake.ctx.get = (serviceName) => {
