@@ -12,8 +12,8 @@ function setup() {
   const tmp = makeTemp('sm-sync-')
   const remote = path.join(tmp, 'remote.git')
   initBareRemote(remote)
-  const dirA = path.join(tmp, 'machine-a', 'shared-memory')
-  const dirB = path.join(tmp, 'machine-b', 'shared-memory')
+  const dirA = path.join(tmp, 'machine-a', 'memrepo')
+  const dirB = path.join(tmp, 'machine-b', 'memrepo')
   const make = (name, dir) => new SharedMemoryCore(
     {
       repository: remote,
@@ -41,7 +41,7 @@ test('bootstrap clones/initialises an empty remote, pushes skeleton, and a secon
     assert.ok(fs.existsSync(path.join(dirA, 'INDEX.md')))
     assert.ok(fs.existsSync(path.join(dirA, 'USER.md')))
     assert.ok(fs.existsSync(path.join(dirA, 'MEMORY.md')))
-    assert.ok(fs.existsSync(path.join(dirA, 'skills/shared-memory/SKILL.md')))
+    assert.ok(fs.existsSync(path.join(dirA, 'skills/memrepo/SKILL.md')))
     assert.ok(fs.existsSync(path.join(dirA, 'README.md')))
     assert.match(git(remote, ['branch', '--list']), /main/)
     assert.match(git(remote, ['log', '--oneline', 'main']), /memory: sync/)
@@ -49,7 +49,7 @@ test('bootstrap clones/initialises an empty remote, pushes skeleton, and a secon
     const statusB = await coreB.bootstrap()
     assert.equal(statusB.state, 'ok', `unexpected B status: ${JSON.stringify(statusB)}`)
     assert.ok(fs.existsSync(path.join(dirB, 'INDEX.md')))
-    assert.ok(fs.existsSync(path.join(dirB, 'skills/shared-memory/SKILL.md')))
+    assert.ok(fs.existsSync(path.join(dirB, 'skills/memrepo/SKILL.md')))
 
     writeMemory(dirA, 'memories/2026-12-16-coffee.md', {
       title: '咖啡偏好',
@@ -163,7 +163,7 @@ test('a conflict confined to INDEX.md is resolved automatically from the merged 
 test('non-empty non-git memoryDir fails loudly and is left untouched', async () => {
   const tmp = makeTemp('sm-nongit-')
   try {
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, 'precious.txt'), 'do not touch')
     const core = new SharedMemoryCore(
@@ -202,7 +202,7 @@ test('an existing empty directory is initialised; missing skeleton files are fil
   try {
     const remote = path.join(tmp, 'remote.git')
     initBareRemote(remote)
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     fs.mkdirSync(dir, { recursive: true })
     const core = new SharedMemoryCore(
       { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
@@ -231,7 +231,7 @@ test('an existing empty directory is initialised; missing skeleton files are fil
 test('local-only mode (empty repository) creates the skeleton without a remote and reports unconfigured', async () => {
   const tmp = makeTemp('sm-local-')
   try {
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       { repository: '', memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
       { logger: silentLogger() },
@@ -249,7 +249,7 @@ test('local-only mode (empty repository) creates the skeleton without a remote a
     assert.match(fs.readFileSync(path.join(dir, 'INDEX.md'), 'utf8'), /本地记忆/)
 
     const skill = core.getSkill()
-    assert.equal(skill.name, 'shared-memory')
+    assert.equal(skill.name, 'memrepo')
     assert.match(skill.description, /共享长期记忆/)
     assert.match(skill.content, new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
 
@@ -268,7 +268,7 @@ test('the watcher rebuilds INDEX.md about a second after a memory file is writte
   try {
     const remote = path.join(tmp, 'remote.git')
     initBareRemote(remote)
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       {
         repository: remote,
@@ -300,7 +300,7 @@ test('the after-write sync is scheduled and pushes without a manual command', as
   try {
     const remote = path.join(tmp, 'remote.git')
     initBareRemote(remote)
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       {
         repository: remote,
@@ -338,7 +338,7 @@ test('watcher auto-syncs USER.md edits made by the memory tool', async () => {
   try {
     const remote = path.join(tmp, 'remote.git')
     initBareRemote(remote)
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 120 },
       { logger: silentLogger(), pollIntervalMs: 20, debounceMs: 20 },
@@ -375,7 +375,7 @@ test('a missing git identity produces a clear error instead of inventing one', a
     process.env.GIT_CONFIG_GLOBAL = cfg
     const remote = path.join(tmp, 'remote.git')
     initBareRemote(remote)
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
       { logger: silentLogger() },
@@ -393,8 +393,8 @@ test('a missing git identity produces a clear error instead of inventing one', a
 
 test('legacy profile.md migrates into USER.md and the replaced file (and empty archive) is deleted and pushed', async () => {
   const tmp = makeTemp('sm-legacy-')
-  const dirA = path.join(tmp, 'machine-a', 'shared-memory')
-  const dirB = path.join(tmp, 'machine-b', 'shared-memory')
+  const dirA = path.join(tmp, 'machine-a', 'memrepo')
+  const dirB = path.join(tmp, 'machine-b', 'memrepo')
   const remote = path.join(tmp, 'remote.git')
   initBareRemote(remote)
   const make = (dir) => new SharedMemoryCore(
@@ -436,7 +436,7 @@ test('legacy profile.md migrates into USER.md and the replaced file (and empty a
 test('profile.md is removed when USER.md already exists; non-empty legacy archive is left alone', async () => {
   const tmp = makeTemp('sm-legacy-local-')
   try {
-    const dir = path.join(tmp, 'shared-memory')
+    const dir = path.join(tmp, 'memrepo')
     const core = new SharedMemoryCore(
       { repository: '', memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
       { logger: silentLogger() },
@@ -460,7 +460,7 @@ test('onSynced receives the final status and lastCommit follows the latest succe
   const tmp = makeTemp('sm-onsynced-')
   const remote = path.join(tmp, 'remote.git')
   initBareRemote(remote)
-  const dir = path.join(tmp, 'shared-memory')
+  const dir = path.join(tmp, 'memrepo')
   const seen = []
   const core = new SharedMemoryCore(
     { repository: remote, memoryDir: dir, stateDir: path.join(tmp, 'state'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
@@ -501,7 +501,7 @@ test('auth failures include actionable HTTPS and SSH guidance', () => {
   const tmp = makeTemp('sm-hint-')
   try {
     const core = new SharedMemoryCore(
-      { repository: '', memoryDir: path.join(tmp, 'shared-memory'), stateDir: path.join(tmp, 'state') },
+      { repository: '', memoryDir: path.join(tmp, 'memrepo'), stateDir: path.join(tmp, 'state') },
       { logger: silentLogger() },
     )
     assert.match(core._describeError(new Error(httpsMessage)), /提示：GitHub HTTPS 认证失败[\s\S]*SSH/)

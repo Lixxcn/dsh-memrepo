@@ -1,6 +1,6 @@
 # dsh-memrepo
 
- > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供「记忆仓」页面（查看 / 编辑 / 删除记忆 + 仓库配置）。
+ > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `memrepo` 技能引导智能体按需读写，并提供「记忆仓」页面（查看 / 编辑 / 删除记忆 + 仓库配置）。
 
 这个插件实现了「DSH 共享记忆方案」v0.5 设计（见 [docs/design.md](docs/design.md)）的第一阶段：
 **一份跨设备、跨智能体的个人长期记忆 = Git 仓库 + DSH 技能 + 同步插件**。
@@ -48,24 +48,24 @@ dsh plugin --profile desktop add dsh-memrepo
 ```
 
 > 包名 `dsh-memrepo`，发布在 [npm](https://www.npmjs.com/package/dsh-memrepo)；如果 npm 上暂时没有最新版本，请使用方式 A 或 B。
-> 注意：npm 上已有一个同名相近的 `dsh-shared-memory`（由他人维护，采用另一种基于 kb.py 工具的设计），与本插件**不是同一个包**。
+> 注意：npm 上已有一个同名相近的 `dsh-memrepo`（由他人维护，采用另一种基于 kb.py 工具的设计），与本插件**不是同一个包**。
 
 ## 配置
 
-安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。插件展示名是「记忆仓」，包名是 `dsh-memrepo`；配置 id 从 0.5.0 起为 `memrepo`（旧配置请把 `- id: shared-memory` 改为 `- id: memrepo`，其余字段不变）。
+安装后插件会带一份默认配置（见包内 `cordis.patch.yml`）：`repository: ''`（仅本地保存）。插件展示名是「记忆仓」，包名是 `dsh-memrepo`；配置 id 从 0.5.0 起为 `memrepo`（旧配置请把 `- id: memrepo` 改为 `- id: memrepo`，其余字段不变）。
 把仓库填上即可开始跨设备同步。打开侧边栏的 **记忆仓** 图标（或 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**），在「仓库设置」表单里填 `repository` / `branch` / `credentialRef`，点「保存仓库设置」即可——页面通过 DSH 的 config-editor 把它写回 profile 配置并重新加载插件。
  也可以手动 **编辑 `~/.dsh/profiles/<profile>/cordis.patch.yml`**：
 
 ```yaml
 - id: memrepo
   config:
-    repository: Lixxcn/shared-memory      # GitHub owner/repo 或完整 URL
+    repository: Lixxcn/memrepo      # GitHub owner/repo 或完整 URL
     branch: main
-    memoryDir: ~/shared-memory
+    memoryDir: ~/memrepo
     syncIntervalMs: 300000                # 5 分钟定时同步；0 = 关闭
     syncAfterWriteDelayMs: 15000          # 写入后静默 15 秒触发同步；0 = 关闭
     autoCommit: true
-    credentialRef: ''                     # 可选：DSH 凭据名，如 SHARED_MEMORY_GITHUB_TOKEN
+    credentialRef: ''                     # 可选：DSH 凭据名，如 MEMREPO_GITHUB_TOKEN
     remote: origin
     stateDir: ~/.dsh/dsh-memrepo   # 同步状态文件，不在记忆仓库内
     gitTimeoutMs: 60000
@@ -81,7 +81,7 @@ dsh plugin --profile desktop add dsh-memrepo
 |---|---|---|
 | `repository` | 空 | `owner/repo` 简写会变成 `https://github.com/owner/repo.git`（走 HTTPS，需要 HTTPS 凭据）；**只配置了 SSH key 的机器请直接填 SSH 地址**，例如 `git@github.com:owner/repo.git`。也接受完整 HTTPS URL 或本地路径。留空时只初始化本地记忆仓库、不 clone / 不推送。建议私有仓库。 |
 | `branch` | `main` | 同步分支。 |
-| `memoryDir` | `~/shared-memory` | 本地记忆仓库（clone）目录。支持 `~`。 |
+| `memoryDir` | `~/memrepo` | 本地记忆仓库（clone）目录。支持 `~`。 |
 | `syncIntervalMs` | `300000` | host 级定时同步间隔（毫秒），一次全局，不按 session 重复。`0` 关闭定时同步。 |
 | `syncAfterWriteDelayMs` | `15000` | 检测到 `memories/`、`projects/` 或核心记忆（`USER.md`、`MEMORY.md`）写入并重建索引后，静默这么久就尝试同步。`0` 关闭。 |
 | `autoCommit` | `true` | 同步前自动 `git add` 白名单路径并 commit。关闭后只推送你手动提交的改动；有未提交改动时会跳过同步并报错提示。 |
@@ -106,16 +106,16 @@ dsh plugin --profile desktop add dsh-memrepo
 1. `memoryDir` 不存在：有 `repository` → `git clone`；没有 → 创建目录、`git init`。
 2. 目录存在但是**非 Git 仓库**：空目录会被初始化；**非空目录直接报错、不覆盖**。
 3. 已有 Git 仓库但 `origin` URL 与 `repository` 不一致：**报错，不自动改 remote**。
-4. 远端为空仓库：写入骨架（README.md、USER.md、MEMORY.md、skills/shared-memory/SKILL.md、memories/、projects/、environments/.gitkeep、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。
+4. 远端为空仓库：写入骨架（README.md、USER.md、MEMORY.md、skills/memrepo/SKILL.md、memories/、projects/、environments/.gitkeep、INDEX.md）→ commit → push。仓库已有内容：缺少的基础文件只补缺失的，不覆盖已有文件。
    - 如果本机之前只做过本地初始化，提交里只有空骨架且没有任何真实记忆/自定义模板，而远端已有历史：插件会直接对齐远端分支，不会把空骨架 rebase 到远端历史产生冲突；只要含有真实核心记忆、详细记忆或改过的模板就不会自动重置。
    - 旧仓库的 `profile.md` 会一次性迁移为 `USER.md`，迁移后**删除 `profile.md`**（`USER.md` 已存在时直接删除被取代的旧文件，不保留副本）；旧版遗留的空 `archive/` 目录（只含 `.gitkeep`）也会被移除。
    - 只有与历史上任一内置模板完全相同（未被用户修改）的 `SKILL.md` / `README.md` 才会自动刷新到新版，用户改过的不会被覆盖。
-5. 注册 `shared-memory` 技能；注册 `/shared-memory status | sync`；开启文件监听的索引重建；开启定时 / 写入后同步。
+5. 注册 `memrepo` 技能；注册 `/memrepo status | sync`；开启文件监听的索引重建；开启定时 / 写入后同步。
 
 ## 记忆仓库结构
 
 ```
-~/shared-memory/
+~/memrepo/
 ├── README.md                         # 给人看的说明/恢复步骤
 ├── USER.md                           # 核心记忆：用户画像（≤1,375 字符，自动注入每个新会话）
 ├── MEMORY.md                         # 核心记忆（全局）：跨环境约定/经验（≤2,200 字符）
@@ -124,7 +124,7 @@ dsh plugin --profile desktop add dsh-memrepo
 ├── memories/                         # 原子记忆：一条事实一个文件
 │   └── 2026-12-16-coffee-preference.md
 ├── projects/                         # 可选：长期项目 / 事项背景
-└── skills/shared-memory/SKILL.md     # 技能正文（也注册进 DSH）
+└── skills/memrepo/SKILL.md     # 技能正文（也注册进 DSH）
 ```
 
 ## 核心记忆（Hermes 风格，每个新会话常驻，按环境作用域）
@@ -177,9 +177,9 @@ tags: [生活, 咖啡]
 `INDEX.md` 是派生物：文件监听发现 `memories/` / `projects/` 变化后约 1 秒内重建（轮询 + 去抖），
 无需等同步周期。它只包含元数据/摘要，不包含正文。
 
-## 技能 `shared-memory`
+## 技能 `memrepo`
 
-插件把 `skills/shared-memory/SKILL.md` 注册为 DSH 运行时技能（`name: shared-memory`），
+插件把 `skills/memrepo/SKILL.md` 注册为 DSH 运行时技能（`name: memrepo`），
 并在正文最前面注入**本机实际的 memoryDir 路径**。模型目录里只常驻 `name` 和 `description`：
 
  > 用户的共享长期记忆。涉及用户偏好、背景、过去决定或历史时按需查阅；当对话中出现跨会话有用的偏好、事实、决定、项目背景、约定或教训时，主动写入记忆，不必等用户说“记住”；用户说“记住/忘了”时必须使用。
@@ -193,19 +193,19 @@ tags: [生活, 咖啡]
  - **写入机制**：核心记忆用 `memory` 工具（target `user` / `memory` 全局，`environment` 当前环境专属；add / patch / remove；超出字符预算时工具会要求先精简，批处理原子检查）。详细记忆：按「何时写入」判断该记时新建 `memories/YYYY-MM-DD-<slug>.md`，**必须写 `scope`**（全局 `global`，仅当前环境 `[env:<当前环境>]` 或列出的多个环境）；用户明确的 `confirmed`、推断的 `candidate`；更新时新建文件写 `supersedes` 并**删除旧文件**（不要保留旧副本或移进 archive/）；「忘掉」= 删除相关文件；环境特有事实不能写进全局核心记忆；不记敏感信息；只记结论；**写完不用碰 git**（插件自动重建索引并同步）。
 - 记忆仓库里的 `SKILL.md` 被修改（本机或同步拉取的新版）后，插件会重新注册运行时技能，使技能正文跟随最新方案。
 
-其他智能体（Claude Code / Codex / OpenCode 等）可以直接读仓库里的 `skills/shared-memory/SKILL.md` 作为技能/全局指令使用。
+其他智能体（Claude Code / Codex / OpenCode 等）可以直接读仓库里的 `skills/memrepo/SKILL.md` 作为技能/全局指令使用。
 
 ## 命令
 
 | 命令 | 说明 |
 |---|---|
-| `/shared-memory status` | 显示同步状态、仓库/分支、本地目录、最后同步时间、记忆条数、核心记忆用量、ahead/behind、冲突与错误。 |
-| `/shared-memory sync` | 立即同步（同时用于在解决冲突后继续 rebase）。 |
-| `/shared-memory` | 显示用法。 |
+| `/memrepo status` | 显示同步状态、仓库/分支、本地目录、最后同步时间、记忆条数、核心记忆用量、ahead/behind、冲突与错误。 |
+| `/memrepo sync` | 立即同步（同时用于在解决冲突后继续 rebase）。 |
+| `/memrepo` | 显示用法。 |
 
 ## 「记忆仓」页面（侧边栏 / 设置）
 
-同一个页面有多个入口：**侧边栏的「记忆仓」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**（`settings.section` 槽位，id `shared-memory`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
+同一个页面有多个入口：**侧边栏的「记忆仓」图标**（`main` 全局面板 + `sidebar.panellist`，点图标直接打开），以及 **设置 → 记忆仓** / **插件 → 记忆仓 → 配置**（`settings.section` 槽位，id `memrepo`，order 55）。从侧边栏打开后可以直接查看记忆、修改仓库设置、立即同步。
 
  - 顶部：标题、「立即同步」按钮和「核心记忆」「详细记忆」「配置」三个页签（核心记忆第一，详细记忆第二，配置第三）。
  - 「核心记忆」页签：核心记忆卡片（USER.md / MEMORY.md，以及配置了记忆来源时的当前「环境记忆」；显示条目数、字符用量条、第一条预览），右侧查看正文并逐条编辑/删除（均需二次确认）。
@@ -216,7 +216,7 @@ tags: [生活, 咖啡]
  - 页面每 15 秒自动刷新一次状态、核心记忆与详细记忆；手动同步完成后会立即刷新。
  - **编辑与删除**：详细记忆可编辑完整 Markdown 或删除文件；核心记忆可按条目编辑或删除；两类操作都需要用户二次确认（编辑：编辑框保存 → 确认弹窗；删除：点击删除 → 确认弹窗）。写入仍受核心记忆字符预算、路径白名单和 `expectedRaw` 并发保护（文件被别处改动时返回 409，不覆盖）。记忆的生成仍主要由智能体完成。
 
- 页面通过同一来源的 JSON 路由读写数据（`/__dsh-shared-memory/api/status|list|entry|entry/save|entry/delete|core|sync|config`），路由经过 DSH Connection 的准入校验（Host/Origin + 凭据）；旧版 host 没有 Connection 时退回本机 loopback 请求校验。`POST /config` 保存仓库配置与记忆来源（经 DSH config-editor）；记忆写入路由需要已通过准入且带 `expectedRaw`/唯一 `old_text`，没有新增记忆的入口（新增仍由智能体完成）。
+ 页面通过同一来源的 JSON 路由读写数据（`/__dsh-memrepo/api/status|list|entry|entry/save|entry/delete|core|sync|config`），路由经过 DSH Connection 的准入校验（Host/Origin + 凭据）；旧版 host 没有 Connection 时退回本机 loopback 请求校验。`POST /config` 保存仓库配置与记忆来源（经 DSH config-editor）；记忆写入路由需要已通过准入且带 `expectedRaw`/唯一 `old_text`，没有新增记忆的入口（新增仍由智能体完成）。
 
 ## 同步算法
 
@@ -236,7 +236,7 @@ tags: [生活, 咖啡]
 - rebase 冲突：
   - **只有 `INDEX.md` 冲突**：它是派生物 —— 丢弃冲突内容、采用上游一侧、继续 rebase，随后按合并后的记忆文件重新生成 `INDEX.md` 并提交、推送。**不会**自动解决任何记忆正文的冲突。
   - **其他文件冲突**：停止在 rebase 冲突状态（工作树里保留 `<<<<<<<` 冲突标记），状态 `conflict`，`conflictPaused = true`，**暂停所有自动同步**。记录冲突文件列表。
-  - 人工/智能体解决冲突文件（编辑成合并后的内容，去掉冲突标记）后，点设置页「立即同步」或运行 `/shared-memory sync`：插件会自动 `git add` 冲突文件、`git rebase --continue`、重建索引、提交并推送。
+  - 人工/智能体解决冲突文件（编辑成合并后的内容，去掉冲突标记）后，点设置页「立即同步」或运行 `/memrepo sync`：插件会自动 `git add` 冲突文件、`git rebase --continue`、重建索引、提交并推送。
   - 若冲突标记仍在，手动同步会继续停留在冲突状态并提示仍有哪些文件未解决。
 - 绝不静默覆盖任何一边，绝不 force push。
 
@@ -287,7 +287,7 @@ lib/
 ├── skeleton.js     # 记忆仓库骨架（README/USER/MEMORY/SKILL 模板）
 ├── gate.js         # HTTP 路由准入（Connection 判定 + loopback 回退）
 ├── routes.js       # 设置页 JSON 路由
-├── command.js      # /shared-memory 命令与状态文本
+├── command.js      # /memrepo 命令与状态文本
 └── client.js       # 浏览器端 settings.section 页面（React.createElement，无构建步骤）
 ```
 

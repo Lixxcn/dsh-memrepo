@@ -9,7 +9,7 @@
 #
 #   - id: memrepo
 #     config:
-#       repository: Lixxcn/shared-memory   # owner/repo 或完整 URL
+#       repository: Lixxcn/memrepo   # owner/repo 或完整 URL
 #       branch: main
 #
 # The memory repository is private; configure git credentials on every device
@@ -20,7 +20,7 @@
       config:
         repository: ''
         branch: main
-        memoryDir: ~/shared-memory
+        memoryDir: ~/memrepo
         syncIntervalMs: 300000
         syncAfterWriteDelayMs: 15000
         autoCommit: true

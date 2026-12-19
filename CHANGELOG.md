@@ -1,20 +1,30 @@
 # Changelog
 
+## 0.6.0 — 2026-12-20
+
+- 彻底统一为 **memrepo / 记忆仓**，不再保留 `shared-memory` 双套命名：
+  - 技能名 `shared-memory` → `memrepo`（技能路径 `skills/memrepo/SKILL.md`，旧仓库会自动迁移并清理旧 `skills/shared-memory/` 目录）
+  - 命令 `/shared-memory` → `/memrepo`
+  - 默认记忆目录 `~/shared-memory` → `~/memrepo`；记忆仓库 GitHub 地址改为 `Lixxcn/memrepo`
+  - 本地 HTTP 路由前缀 `/__dsh-memrepo/api/...`、前端命名空间与槽位 id、内部段落名/日志前缀、凭据占位符示例（`MEMREPO_GITHUB_TOKEN`）、测试与文档全部同步更新
+- 升级提示：其他已部署环境（如东京服务器）需同时把记忆目录移动到 `~/memrepo`、remote 改为 `https://github.com/Lixxcn/memrepo.git`、profile 配置里的 `repository` 改为 `Lixxcn/memrepo`、`memoryDir` 改为 `~/memrepo`；旧 GitHub 地址会自动跳转，但建议更新。插件配置 id 继续为 `memrepo`。
+- 旧版共享记忆仓库中 `skills/shared-memory/SKILL.md` 会在启动/同步时自动迁移到 `skills/memrepo/SKILL.md`，旧模板哈希保留用于自动升级。
+
 ## 0.5.0 — 2026-12-20
 
-- 插件配置 id 从 `shared-memory` 改为 `memrepo`（插件插入项与配置编辑器回退匹配同步更新）；旧插件安装时如已部署 profile 仍写着 `- id: shared-memory`，升级后需把该行改成 `- id: memrepo`（其余 config 字段不变），否则 profile 里的仓库/记忆来源覆盖不会生效。
-- 当前 Mac 的 desktop profile 已同步迁移；东京环境升级时也要把 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里对应插件的 `- id: shared-memory` 改成 `- id: memrepo`。
-- 技能名 `shared-memory`、`/shared-memory` 命令和源码内部 UI 槽位名保持不变。
+- 插件配置 id 从 `memrepo` 改为 `memrepo`（插件插入项与配置编辑器回退匹配同步更新）；旧插件安装时如已部署 profile 仍写着 `- id: memrepo`，升级后需把该行改成 `- id: memrepo`（其余 config 字段不变），否则 profile 里的仓库/记忆来源覆盖不会生效。
+- 当前 Mac 的 desktop profile 已同步迁移；东京环境升级时也要把 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里对应插件的 `- id: memrepo` 改成 `- id: memrepo`。
+- 技能名 `memrepo`、`/memrepo` 命令和源码内部 UI 槽位名保持不变。
 
 ## 0.4.1 — 2026-12-20
 
 - 插件展示名改为「记忆仓」（英文界面 Memory repo）：侧边栏入口、设置页、插件元数据、命令输出、文档与共享仓库 README/索引标题统一更新。
-- 插件包名保持 `dsh-memrepo`；插件配置 id（`shared-memory`）、技能名（`shared-memory`）和 `/shared-memory` 命令保持不变，避免已部署 profile 的配置失效。
+- 插件包名保持 `dsh-memrepo`；插件配置 id（`memrepo`）、技能名（`memrepo`）和 `/memrepo` 命令保持不变，避免已部署 profile 的配置失效。
 
 ## 0.4.0 — 2026-12-20
 
 - 插件更名为 **dsh-memrepo**（记忆仓库）：npm 包名、GitHub 仓库、客户端模块 id、插件入口名、默认 stateDir（`~/.dsh/dsh-memrepo`）、README 与安装示例统一更新。
-- 旧包名 `dsh-shared-memory-sync` 后续会标记 deprecated 并指向 `dsh-memrepo`；插件配置 id（`shared-memory`）与技能名（`shared-memory`）保持不变，已有配置和记忆仓库无需迁移。
+- 旧包名 `dsh-memrepo-sync` 后续会标记 deprecated 并指向 `dsh-memrepo`；插件配置 id（`memrepo`）与技能名（`memrepo`）保持不变，已有配置和记忆仓库无需迁移。
 - 共享记忆仓库的 README 模板同步新插件名；旧模板哈希保留以便自动刷新。
 
 ## 0.3.4 — 2026-12-19
@@ -58,7 +68,7 @@
   - 核心记忆：可按条目编辑或删除（`USER.md` / `MEMORY.md` / 当前环境的 `environments/<env>/MEMORY.md`），复用 `memory` 工具的预算检查与原子写入。
   - 所有编辑和删除都要经过二次确认弹窗（编辑先打开编辑框，点保存后再确认；删除点击后弹出确认框）。
 - 新增同源 API：`POST /api/core`、`POST /api/entry/save`、`POST /api/entry/delete`；仍走 DSH Connection 准入校验；`POST /api/config` 支持保存 `memorySource`。
-- 首页状态卡片/命令 `/shared-memory status` 显示当前记忆来源；有记忆来源时核心记忆卡片增加「环境记忆」卡片。
+- 首页状态卡片/命令 `/memrepo status` 显示当前记忆来源；有记忆来源时核心记忆卡片增加「环境记忆」卡片。
 - 补充环境作用域、索引 scope、编辑删除、环境文件同步测试（共 51 项）。
 
 ## 0.2.1 — 2026-12-18
@@ -76,7 +86,7 @@
 - 注册 DSH `memory` 工具（target `user` / `memory`；add / patch / remove）。操作以 `operations` 批量原子提交，按最终结果检查字符预算；超限返回 `current_entries` 和需要腾出的字符数，要求先精简再添加，不静默丢弃。
 - 保留原有的详细记忆（`memories/`、`projects/`、`INDEX.md`）：核心记忆放每个会话都值得知道的事实，长篇详情仍按需查阅；技能正文同步改为两层规则。
 - 旧仓库的 `profile.md` 一次性迁移到 `USER.md`；未改动的旧内置 SKILL.md / README.md 自动刷新，自定义内容不会被覆盖。
-- 新增配置 `userCharLimit`（1375）、`memoryCharLimit`（2200）；`/shared-memory status` 和「记忆文件」页签显示核心记忆用量。
+- 新增配置 `userCharLimit`（1375）、`memoryCharLimit`（2200）；`/memrepo status` 和「记忆文件」页签显示核心记忆用量。
 - 迁移后删除被取代的旧 `profile.md`（不再保留副本），并清理旧版遗留的空 `archive/` 目录；自动提交白名单支持暂存这些删除。
 - 新方案不再归档被取代或忘掉的详细记忆：技能与仓库 README 改为要求直接删除旧文件（Git 历史仍保留）。内置模板刷新逻辑记录所有历史版本哈希，旧版未修改的 `SKILL.md` / `README.md` 可自动升级到新版；同步拉取到新版技能后会重新注册运行时技能。
 - 设置页「记忆文件」页签新增可点击的「核心记忆」卡片：列出 `USER.md` / `MEMORY.md` 的条目数、字符用量条与第一条预览，点开后在右侧查看完整正文；详细记忆状态计数改标为「详细记忆」。
@@ -89,24 +99,24 @@
 ## 0.1.1 — 2026-12-17
 
 - 设置页新增「仓库设置」表单：可直接编辑 `repository` / `branch` / `credentialRef`，保存经 DSH config-editor 写回配置并重载插件。
-- 新增 `POST /__dsh-shared-memory/api/config`（同源准入校验）；状态接口补 `credentialRef` 字段供表单回填。
+- 新增 `POST /__dsh-memrepo/api/config`（同源准入校验）；状态接口补 `credentialRef` 字段供表单回填。
 - 更新 README 与设置页文案：记忆内容只读，仓库设置可编辑。
 
 ## 0.1.0 — 2026-12-16
 
 首个版本，按《DSH 共享记忆方案》v0.5 设计实现：
 
-- DSH Host 插件 `shared-memory-sync`
+- DSH Host 插件 `memrepo-sync`
   - `repository` / `branch` / `memoryDir` / `syncIntervalMs` / `syncAfterWriteDelayMs` / `autoCommit` / `credentialRef` 等配置
   - 首次 clone / 初始化 / 补骨架；非空非 Git 目录与 remote 不一致时报错且不覆盖
   - 定时同步 + 写入后延迟同步 + 进程内互斥
   - 白名单自动提交（`git add` 限定路径）；`fetch` → `rebase` → `push`，从不 force push
-  - 冲突暂停自动同步、保留冲突现场；解决后 `/shared-memory sync` 或「立即同步」恢复
+  - 冲突暂停自动同步、保留冲突现场；解决后 `/memrepo sync` 或「立即同步」恢复
   - `INDEX.md` 自动生成：文件监听（约 1 秒）与每次同步前重建
-  - 注册 `shared-memory` 技能（正文取仓库里的 SKILL.md，注入实际 memoryDir）
-  - `/shared-memory status`、`/shared-memory sync` 命令
+  - 注册 `memrepo` 技能（正文取仓库里的 SKILL.md，注入实际 memoryDir）
+  - `/memrepo status`、`/memrepo sync` 命令
   - 只读 JSON 路由，供设置页读取状态、列表、正文和触发手动同步
 - 浏览器端 `settings.section`「共享记忆」页面：状态卡片、搜索/类型/状态筛选、记忆列表、正文查看、立即同步（v0.2.0 起同时展示核心记忆）
-- 记忆仓库骨架：`README.md`、`profile.md`、`skills/shared-memory/SKILL.md`、`memories/`、`projects/`、`archive/`
+- 记忆仓库骨架：`README.md`、`profile.md`、`skills/memrepo/SKILL.md`、`memories/`、`projects/`、`archive/`
 - 中英文插件元数据 (`locale/zh.json`, `locale/en.json`)、图标、README
 - 36 个 node:test 单元/集成测试（含真实 git 双机同步与冲突场景、插件入口与设置页渲染冒烟）

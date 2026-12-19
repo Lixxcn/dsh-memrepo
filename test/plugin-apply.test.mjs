@@ -174,7 +174,7 @@ test('Config applies defaults and rejects out-of-range values', () => {
   const defaults = Config({})
   assert.equal(defaults.repository, '')
   assert.equal(defaults.branch, 'main')
-  assert.equal(defaults.memoryDir, '~/shared-memory')
+  assert.equal(defaults.memoryDir, '~/memrepo')
   assert.equal(defaults.syncIntervalMs, 300000)
   assert.equal(defaults.syncAfterWriteDelayMs, 15000)
   assert.equal(defaults.autoCommit, true)
@@ -189,7 +189,7 @@ test('Config applies defaults and rejects out-of-range values', () => {
 
 test('apply registers the skill, the command, the routes and bootstraps local memory', async () => {
   const tmp = makeTemp('sm-apply-')
-  const memoryDir = path.join(tmp, 'shared-memory')
+  const memoryDir = path.join(tmp, 'memrepo')
   const stateDir = path.join(tmp, 'state')
   const fake = makeFakeCtx()
   try {
@@ -206,8 +206,8 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
     // Skill registration: name/description from SKILL.md, actual memoryDir injected.
     await waitFor(() => fake.skills.length > 0, 2000)
-    const skill = fake.skills.find((entry) => entry.name === 'shared-memory')
-    assert.ok(skill, 'shared-memory skill must be registered')
+    const skill = fake.skills.find((entry) => entry.name === 'memrepo')
+    assert.ok(skill, 'memrepo skill must be registered')
     assert.match(skill.description, /共享长期记忆/)
     assert.ok(skill.content.includes(memoryDir), 'skill content should inject the real memoryDir')
     assert.match(skill.content, /## 读取/)
@@ -222,7 +222,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     const memoryTool = fake.tools[0]
     assert.equal(memoryTool.name, 'memory')
     assert.equal(memoryTool.parameters.properties.target.enum.includes('user'), true)
-    const corePrompt = fake.promptSections.find((section) => section.name === 'shared-memory:core')
+    const corePrompt = fake.promptSections.find((section) => section.name === 'memrepo:core')
     assert.ok(corePrompt)
     assert.equal(corePrompt.interpolate, false)
     assert.equal(typeof corePrompt.text, 'function')
@@ -241,7 +241,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
     // Command registration and handler.
     assert.equal(fake.commands.length, 1)
-    assert.equal(fake.commands[0].name, 'shared-memory')
+    assert.equal(fake.commands[0].name, 'memrepo')
     assert.match(fake.commands[0].description, /status \| sync/)
     const statusResult = await fake.commands[0].handler({ rawInput: 'status' })
     assert.equal(statusResult.kind, 'success')
@@ -250,14 +250,14 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     // Routes: status / list / entry / sync.
     const paths = fake.routes.map((route) => route.path).sort()
     assert.deepEqual(paths, [
-      '/__dsh-shared-memory/api/config',
-      '/__dsh-shared-memory/api/core',
-      '/__dsh-shared-memory/api/entry',
-      '/__dsh-shared-memory/api/entry/delete',
-      '/__dsh-shared-memory/api/entry/save',
-      '/__dsh-shared-memory/api/list',
-      '/__dsh-shared-memory/api/status',
-      '/__dsh-shared-memory/api/sync',
+      '/__dsh-memrepo/api/config',
+      '/__dsh-memrepo/api/core',
+      '/__dsh-memrepo/api/entry',
+      '/__dsh-memrepo/api/entry/delete',
+      '/__dsh-memrepo/api/entry/save',
+      '/__dsh-memrepo/api/list',
+      '/__dsh-memrepo/api/status',
+      '/__dsh-memrepo/api/sync',
     ])
 
     const statusRoute = fake.routes.find((route) => route.path.endsWith('/status'))
@@ -301,7 +301,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
     const entryRoute = fake.routes.find((route) => route.path.endsWith('/entry'))
     const entryResponse = await callRoute(entryRoute, {
-      url: `/__dsh-shared-memory/api/entry?path=${encodeURIComponent('memories/2026-12-16-plugin-test.md')}`,
+      url: `/__dsh-memrepo/api/entry?path=${encodeURIComponent('memories/2026-12-16-plugin-test.md')}`,
     })
     assert.equal(entryResponse.status, 200)
     const entryBody = JSON.parse(entryResponse.body)
@@ -309,9 +309,9 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.match(entryBody.body, /通过插件入口写入|正文/)
     assert.doesNotMatch(entryBody.body, /title:/)
 
-    const badEntry = await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=README.md' })
+    const badEntry = await callRoute(entryRoute, { url: '/__dsh-memrepo/api/entry?path=README.md' })
     assert.equal(badEntry.status, 400)
-    const coreEntry = await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=USER.md' })
+    const coreEntry = await callRoute(entryRoute, { url: '/__dsh-memrepo/api/entry?path=USER.md' })
     assert.equal(coreEntry.status, 400, 'core files are served through list/core data, not as detailed entries')
 
     // POST /sync on an unconfigured (local-only) repo reports unconfigured.
@@ -343,14 +343,14 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     const configRoute = fake.routes.find((route) => route.path.endsWith('/config'))
     const configResponse = await callRoute(configRoute, {
       method: 'POST',
-      body: { repository: 'Lixxcn/shared-memory', branch: 'main', credentialRef: 'SHARED_MEMORY_GITHUB_TOKEN' },
+      body: { repository: 'Lixxcn/memrepo', branch: 'main', credentialRef: 'MEMREPO_GITHUB_TOKEN' },
     })
     assert.equal(configResponse.status, 200)
     assert.deepEqual(JSON.parse(configResponse.body), { ok: true })
     assert.deepEqual(configEdits, [{
-      repository: 'Lixxcn/shared-memory',
+      repository: 'Lixxcn/memrepo',
       branch: 'main',
-      credentialRef: 'SHARED_MEMORY_GITHUB_TOKEN',
+      credentialRef: 'MEMREPO_GITHUB_TOKEN',
     }])
     const invalidConfig = await callRoute(configRoute, { method: 'POST', body: { repository: 5 } })
     assert.equal(invalidConfig.status, 400)
@@ -362,7 +362,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
 
 test('memorySource + environment core view + edit/delete APIs (detailed save/delete, core patch/remove)', async () => {
   const tmp = makeTemp('sm-edit-')
-  const memoryDir = path.join(tmp, 'shared-memory')
+  const memoryDir = path.join(tmp, 'memrepo')
   const stateDir = path.join(tmp, 'state')
   const fake = makeFakeCtx()
   try {
@@ -421,7 +421,7 @@ test('memorySource + environment core view + edit/delete APIs (detailed save/del
 
     // Detailed memory edit (full raw markdown) with stale-write protection.
     writeMemory(memoryDir, 'memories/2026-12-18-edit-me.md', { title: '编辑测试', body: '旧正文。' })
-    const loaded = JSON.parse((await callRoute(entryRoute, { url: '/__dsh-shared-memory/api/entry?path=' + encodeURIComponent('memories/2026-12-18-edit-me.md') })).body)
+    const loaded = JSON.parse((await callRoute(entryRoute, { url: '/__dsh-memrepo/api/entry?path=' + encodeURIComponent('memories/2026-12-18-edit-me.md') })).body)
     assert.equal(loaded.ok, true)
     const newRaw = loaded.raw.replace('title: 编辑测试', 'title: 编辑后的标题').replace('旧正文。', '新正文。')
     const saved = await callRoute(saveRoute, {
@@ -477,7 +477,7 @@ test('memorySource + environment core view + edit/delete APIs (detailed save/del
     }
     const configResp = await callRoute(configRoute, {
       method: 'POST',
-      body: { repository: 'Lixxcn/shared-memory', branch: 'main', credentialRef: '', memorySource: 'mac-mini' },
+      body: { repository: 'Lixxcn/memrepo', branch: 'main', credentialRef: '', memorySource: 'mac-mini' },
     })
     assert.equal(configResp.status, 200, configResp.body)
     assert.equal(configEdits[0].memorySource, 'mac-mini')

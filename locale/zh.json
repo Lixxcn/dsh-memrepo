@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "记忆仓",
-    "description": "用 Git 同步一份 Markdown 个人长期记忆：后台 clone、定时/写入后同步、自动生成 INDEX.md，并注册 shared-memory 技能让智能体按需读写。侧边栏「记忆仓」页面或设置页「记忆仓」可查看、筛选、编辑、删除记忆并填写仓库设置，另有 /shared-memory status 与 /shared-memory sync 命令。需要在插件配置里填写 repository（owner/repo 或 URL）；留空时只在本地保存。"
+    "description": "用 Git 同步一份 Markdown 个人长期记忆：后台 clone、定时/写入后同步、自动生成 INDEX.md，并注册 memrepo 技能让智能体按需读写。侧边栏「记忆仓」页面或设置页「记忆仓」可查看、筛选、编辑、删除记忆并填写仓库设置，另有 /memrepo status 与 /memrepo sync 命令。需要在插件配置里填写 repository（owner/repo 或 URL）；留空时只在本地保存。"
   }
 }

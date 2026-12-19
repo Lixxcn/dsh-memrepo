@@ -4,9 +4,9 @@ import { COMMAND_HELP, formatSharedMemoryStatus, handleSharedMemoryCommand } fro
 
 const baseStatus = {
   state: 'ok',
-  repository: 'Lixxcn/shared-memory',
+  repository: 'Lixxcn/memrepo',
   branch: 'main',
-  memoryDir: '/Users/x/shared-memory',
+  memoryDir: '/Users/x/memrepo',
   lastSyncAt: '2026-12-16T23:00:00.000Z',
   memoryCount: 3,
   ahead: 0,
@@ -25,8 +25,8 @@ const baseStatus = {
 test('formatSharedMemoryStatus reports the essential fields', () => {
   const text = formatSharedMemoryStatus(baseStatus)
   assert.match(text, /记忆仓：已同步/)
-  assert.match(text, /仓库：Lixxcn\/shared-memory（分支 main）/)
-  assert.match(text, /本地目录：\/Users\/x\/shared-memory/)
+  assert.match(text, /仓库：Lixxcn\/memrepo（分支 main）/)
+  assert.match(text, /本地目录：\/Users\/x\/memrepo/)
   assert.match(text, /详细记忆条数：3/)
   assert.match(text, /核心记忆：USER\.md 65\/1375 字符（1 条）· MEMORY\.md 0\/2200 字符（0 条）/)
   assert.match(text, /记忆来源（环境）：mac-mini/)
@@ -52,7 +52,7 @@ test('formatSharedMemoryStatus handles unconfigured, conflict and divergent stat
   assert.match(conflict, /存在冲突/)
   assert.match(conflict, /冲突文件：memories\/a\.md/)
   assert.match(conflict, /领先 2 个提交 \/ 落后 1 个提交/)
-  assert.match(conflict, /\/shared-memory sync/)
+  assert.match(conflict, /\/memrepo sync/)
 })
 
 function fakeCore(status) {

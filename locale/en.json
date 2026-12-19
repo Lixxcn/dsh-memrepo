@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Memory repo",
-    "description": "Personal long-term memory as a Git-synced Markdown repository: background clone, timed and after-write sync, a generated INDEX.md, and the shared-memory skill for agents to read and write on demand. The Memory repo sidebar entry and settings page let you view, filter, edit and delete memories and configure the repository, with /shared-memory status | sync commands. Set repository (owner/repo or URL) in the plugin config; with it empty, memory stays local."
+    "description": "Personal long-term memory as a Git-synced Markdown repository: background clone, timed and after-write sync, a generated INDEX.md, and the memrepo skill for agents to read and write on demand. The Memory repo sidebar entry and settings page let you view, filter, edit and delete memories and configure the repository, with /memrepo status | sync commands. Set repository (owner/repo or URL) in the plugin config; with it empty, memory stays local."
   }
 }
