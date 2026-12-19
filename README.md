@@ -1,4 +1,4 @@
-# dsh-shared-memory-sync
+# dsh-memrepo
 
  > DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 `shared-memory` 技能引导智能体按需读写，并提供「共享记忆」页面（查看 / 编辑 / 删除记忆 + 仓库配置）。
 
@@ -13,18 +13,18 @@
 
 ## 安装
 
-> 仓库地址：https://github.com/Lixxcn/dsh-shared-memory-sync 。仓库源码即最新版；`dist/` 里的旧 tarball 可能过期，离线安装请按方式 B 重新打包。
+> 仓库地址：https://github.com/Lixxcn/dsh-memrepo 。仓库源码即最新版；`dist/` 里的旧 tarball 可能过期，离线安装请按方式 B 重新打包。
 
 ### 方式 A：从 GitHub 安装（当前推荐）
 
 ```sh
-dsh plugin --profile desktop add github:Lixxcn/dsh-shared-memory-sync
+dsh plugin --profile desktop add github:Lixxcn/dsh-memrepo
 ```
 
 或在 DSH 的 **插件（Plugins）→ 添加插件** 输入：
 
 ```
-github:Lixxcn/dsh-shared-memory-sync
+github:Lixxcn/dsh-memrepo
 ```
 
 本包直接提交了可运行的 `lib/*.js`，没有 `prepare`/`build` 脚本，Git 安装不需要 `allowBuilds` 许可。
@@ -34,20 +34,20 @@ github:Lixxcn/dsh-shared-memory-sync
 
 ```sh
 # 在插件源码目录：
-npm pack --pack-destination dist      # 生成 dist/dsh-shared-memory-sync-<version>.tgz
-dsh plugin --profile desktop add ./dist/dsh-shared-memory-sync-0.2.0.tgz
+npm pack --pack-destination dist      # 生成 dist/dsh-memrepo-<version>.tgz
+dsh plugin --profile desktop add ./dist/dsh-memrepo-0.4.0.tgz
 ```
 
 本地开发时也可以把工作区目录直接交给 `plugin_manager` 的 `install_bundle`（绝对路径），或用
-`dsh plugin --profile <name> add ./dsh-shared-memory-sync` 链接本地目录。
+`dsh plugin --profile <name> add ./dsh-memrepo` 链接本地目录。
 
 ### 方式 C：npm
 
 ```sh
-dsh plugin --profile desktop add dsh-shared-memory-sync
+dsh plugin --profile desktop add dsh-memrepo
 ```
 
-> 包名 `dsh-shared-memory-sync`，发布在 [npm](https://www.npmjs.com/package/dsh-shared-memory-sync)；如果 npm 上暂时没有最新版本，请使用方式 A 或 B。
+> 包名 `dsh-memrepo`，发布在 [npm](https://www.npmjs.com/package/dsh-memrepo)；如果 npm 上暂时没有最新版本，请使用方式 A 或 B。
 > 注意：npm 上已有一个同名相近的 `dsh-shared-memory`（由他人维护，采用另一种基于 kb.py 工具的设计），与本插件**不是同一个包**。
 
 ## 配置
@@ -67,7 +67,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
     autoCommit: true
     credentialRef: ''                     # 可选：DSH 凭据名，如 SHARED_MEMORY_GITHUB_TOKEN
     remote: origin
-    stateDir: ~/.dsh/shared-memory-sync   # 同步状态文件，不在记忆仓库内
+    stateDir: ~/.dsh/dsh-memrepo   # 同步状态文件，不在记忆仓库内
     gitTimeoutMs: 60000
     userCharLimit: 1375                  # USER.md 核心记忆字符上限
     memoryCharLimit: 2200                # MEMORY.md / 环境 MEMORY.md 核心记忆字符上限
@@ -87,7 +87,7 @@ dsh plugin --profile desktop add dsh-shared-memory-sync
 | `autoCommit` | `true` | 同步前自动 `git add` 白名单路径并 commit。关闭后只推送你手动提交的改动；有未提交改动时会跳过同步并报错提示。 |
 | `credentialRef` | 空 | HTTPS 认证用的 DSH 凭据名（经 `ctx.credentials.resolve` 解析）。为空则用系统 git 凭据（credential helper / gh auth；SSH 地址则用本机 SSH key，不需要填这里）。**不要**把 token 写进 yaml。 |
 | `remote` | `origin` | git remote 名。 |
-| `stateDir` | `~/.dsh/shared-memory-sync` | 同步状态（`state.json`）存放目录，位于记忆仓库之外，不会提交。 |
+| `stateDir` | `~/.dsh/dsh-memrepo` | 同步状态（`state.json`）存放目录，位于记忆仓库之外，不会提交。 |
 | `gitTimeoutMs` | `60000` | 单条 git 命令超时（毫秒）。 |
 | `userCharLimit` | `1375` | `USER.md` 核心记忆（用户画像）的字符上限。超限时 `memory` 工具返回错误并列出当前条目，要求先合并或精简。 |
 | `memoryCharLimit` | `2200` | `MEMORY.md` 及 `environments/<当前环境>/MEMORY.md` 核心记忆的字符上限。 |

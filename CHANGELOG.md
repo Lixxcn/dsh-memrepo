@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20
+
+- 插件更名为 **dsh-memrepo**（记忆仓库）：npm 包名、GitHub 仓库、客户端模块 id、插件入口名、默认 stateDir（`~/.dsh/dsh-memrepo`）、README 与安装示例统一更新。
+- 旧包名 `dsh-shared-memory-sync` 后续会标记 deprecated 并指向 `dsh-memrepo`；插件配置 id（`shared-memory`）与技能名（`shared-memory`）保持不变，已有配置和记忆仓库无需迁移。
+- 共享记忆仓库的 README 模板同步新插件名；旧模板哈希保留以便自动刷新。
+
 ## 0.3.4 — 2026-12-19
 
 - 重做插件图标：蓝绿双记忆卡片 + 星芒，小尺寸下更清晰；新增 `assets/icon-180.png` 供插件市场卡片使用，并随 npm 包发布。

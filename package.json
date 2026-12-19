@@ -1,6 +1,6 @@
 {
-  "name": "dsh-shared-memory-sync",
-  "version": "0.3.4",
+  "name": "dsh-memrepo",
+  "version": "0.4.0",
   "description": "DSH 共享长期记忆：用 Git 同步一份 Markdown 记忆仓库，注册 shared-memory 技能，并提供只读记忆查看页。",
   "license": "MIT",
   "type": "module",
@@ -62,11 +62,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Lixxcn/dsh-shared-memory-sync.git"
+    "url": "git+https://github.com/Lixxcn/dsh-memrepo.git"
   },
-  "homepage": "https://github.com/Lixxcn/dsh-shared-memory-sync#readme",
+  "homepage": "https://github.com/Lixxcn/dsh-memrepo#readme",
   "bugs": {
-    "url": "https://github.com/Lixxcn/dsh-shared-memory-sync/issues"
+    "url": "https://github.com/Lixxcn/dsh-memrepo/issues"
   },
   "author": "Lixxcn",
   "devDependencies": {

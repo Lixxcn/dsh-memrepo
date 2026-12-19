@@ -13,6 +13,8 @@
 > `USER.md` / `MEMORY.md` 与环境专属 `environments/<环境>/MEMORY.md`；详细记忆以 frontmatter `scope` 区分
 > `global` 与 `env:<id>`，读取只看 scope，不按智能体/来源过滤；设置页新增记忆来源配置，并支持在二次确认后
 > 编辑/删除核心条目与详细记忆（带并发写入保护）。下文同类内容如与本节冲突，以 README、SKILL 和源码为准。
+>
+> **v0.4.0 更名**：插件更名为 `dsh-memrepo`（记忆仓库）；插件配置 id `shared-memory`、技能名 `shared-memory` 与记忆仓库格式保持不变。
 
 ## 1. 背景与目标
 
@@ -66,7 +68,7 @@
 |---|---|---|
 | 记忆仓库 | `~/shared-memory` 的 Git 仓库，Markdown 文件 | 存储记忆数据 |
 | 技能 `shared-memory` | `SKILL.md`（DSH skill） | 告诉智能体何时用、怎么读、怎么写 |
-| DSH 插件 `shared-memory-sync` | Host 插件 | 定时同步 Git、注册技能；不提供记忆读写工具 |
+| DSH 插件 `dsh-memrepo` | Host 插件 | 定时同步 Git、注册技能；不提供记忆读写工具 |
 
 数据流：
 
@@ -252,7 +254,7 @@ DSH 的 skill 目录只常驻显示 `name` 和 `description`，技能正文只�
 - 遇到冲突：不要静默覆盖，不要 force push；保留两边，人工或下一次会话处理。
 - 记忆内容互相矛盾：以更新、已确认的为准，回答时说明不确定。
 
-## 8. DSH 插件设计：`shared-memory-sync`
+## 8. DSH 插件设计：`dsh-memrepo`
 
 ### 8.1 配置（用户的 GitHub 仓库信息）
 

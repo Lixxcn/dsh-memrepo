@@ -169,7 +169,7 @@ function callRoute(route, { method = 'GET', url = route.path, host = '127.0.0.1:
 }
 
 test('Config applies defaults and rejects out-of-range values', () => {
-  assert.equal(name, 'shared-memory-sync')
+  assert.equal(name, 'dsh-memrepo')
   assert.deepEqual([...inject].sort(), ['commands', 'skills'])
   const defaults = Config({})
   assert.equal(defaults.repository, '')
@@ -179,7 +179,7 @@ test('Config applies defaults and rejects out-of-range values', () => {
   assert.equal(defaults.syncAfterWriteDelayMs, 15000)
   assert.equal(defaults.autoCommit, true)
   assert.equal(defaults.credentialRef, '')
-  assert.equal(defaults.stateDir, '~/.dsh/shared-memory-sync')
+  assert.equal(defaults.stateDir, '~/.dsh/dsh-memrepo')
   assert.equal(defaults.userCharLimit, 1375)
   assert.equal(defaults.memoryCharLimit, 2200)
   assert.throws(() => Config({ syncIntervalMs: -1 }))
@@ -214,7 +214,7 @@ test('apply registers the skill, the command, the routes and bootstraps local me
     assert.match(skill.content, /## 写入/)
     assert.match(skill.content, /删除旧文件/, 'skill follows the current rule: replaced detailed memories are deleted')
     assert.doesNotMatch(skill.content, /移入 `archive\/`/)
-    assert.equal(skill.provider, 'shared-memory-sync')
+    assert.equal(skill.provider, 'dsh-memrepo')
     assert.equal(skill.source, 'runtime')
 
     // Hermes-style bounded core memory: one `memory` tool and a frozen prompt section.

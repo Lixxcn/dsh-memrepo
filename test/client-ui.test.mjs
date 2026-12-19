@@ -23,7 +23,7 @@ async function loadClient() {
   }
   await import('../lib/client.js?client-ui-test')
   assert.ok(definition, 'client script must register a module definition')
-  assert.equal(definition.id, 'dsh-shared-memory-sync')
+  assert.equal(definition.id, 'dsh-memrepo')
   const plugin = definition.factory((name) => {
     if (name === 'react') return React
     return require(name)

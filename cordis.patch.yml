@@ -1,4 +1,4 @@
-# Bundle patch for dsh-shared-memory-sync.
+# Bundle patch for dsh-memrepo.
 #
 # Inserts one host row (and its browser half, picked up from `dsh.client` in
 # package.json). A profile patch that overrides `id: shared-memory` REPLACES
@@ -16,7 +16,7 @@
 # (ssh key / gh auth / credential helper / DSH credentialRef).
 - insert:
     - id: shared-memory
-      name: dsh-shared-memory-sync
+      name: dsh-memrepo
       config:
         repository: ''
         branch: main
@@ -26,6 +26,6 @@
         autoCommit: true
         credentialRef: ''
         remote: origin
-        stateDir: ~/.dsh/shared-memory-sync
+        stateDir: ~/.dsh/dsh-memrepo
         gitTimeoutMs: 60000
         memorySource: ''
