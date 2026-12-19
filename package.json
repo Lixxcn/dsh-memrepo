@@ -1,6 +1,6 @@
 {
   "name": "dsh-memrepo",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "DSH 记忆仓：用 Git 同步 Markdown 长期记忆，注册 memrepo 技能，并提供可查看/编辑/删除记忆的页面。",
   "license": "MIT",
   "type": "module",

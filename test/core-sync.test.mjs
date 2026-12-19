@@ -197,6 +197,25 @@ test('an existing remote that disagrees with the configured repository is not re
   }
 })
 
+test('an existing remote for the same repository is updated to the configured transport', async () => {
+  const { tmp, remote, dirA, coreA } = setup()
+  try {
+    await coreA.bootstrap()
+    git(dirA, ['remote', 'set-url', 'origin', `file://${remote}`])
+    assert.equal(git(dirA, ['remote', 'get-url', 'origin']).trim(), `file://${remote}`)
+
+    const core = new SharedMemoryCore(
+      { repository: remote, branch: 'main', memoryDir: dirA, stateDir: path.join(tmp, 'state-transport'), syncIntervalMs: 0, syncAfterWriteDelayMs: 0 },
+      { logger: silentLogger() },
+    )
+    const status = await core.bootstrap()
+    assert.equal(status.state, 'ok', JSON.stringify(status))
+    assert.equal(git(dirA, ['remote', 'get-url', 'origin']).trim(), remote)
+  } finally {
+    await cleanup(tmp)
+  }
+})
+
 test('an existing empty directory is initialised; missing skeleton files are filled without overwriting', async () => {
   const tmp = makeTemp('sm-empty-')
   try {
