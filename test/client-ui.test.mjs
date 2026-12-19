@@ -74,12 +74,22 @@ test('client module registers a settings.section with localized dictionaries', a
   // Both baseline locale dictionaries must cover the same keys.
   assert.deepEqual(Object.keys(dictionaries[0].dicts.zh).sort(), Object.keys(dictionaries[0].dicts.en).sort())
 
-  assert.equal(registrations.length, 3)
+  assert.equal(registrations.length, 4)
   const byName = (name) => registrations.find((registration) => registration.options.name === name)
   const { options, component } = byName('settings.section')
   assert.equal(options.id, 'shared-memory')
   assert.equal(typeof options.label, 'function')
   assert.equal(options.label(), '共享记忆')
+
+  // Settings navigation uses the plugin's own icon instead of the shell default (gear).
+  const settingsIcon = byName('settings.section.icon')
+  assert.ok(settingsIcon, 'settings.section.icon must be registered')
+  assert.equal(settingsIcon.options.id, 'shared-memory')
+  assert.equal(settingsIcon.options.id, options.id)
+  const settingsIconHtml = renderToString(React.createElement(settingsIcon.component, { size: 16, active: true }))
+  assert.match(settingsIconHtml, /<svg/)
+  assert.match(settingsIconHtml, /fill-rule="evenodd"/)
+  assert.match(settingsIconHtml, /fill="currentColor"/)
 
   const t = ctx.locale.bind('shared-memory')
   const html = renderToString(React.createElement(component, { t }))
